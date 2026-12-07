@@ -138,14 +138,15 @@ body.pa-use-native-bg #pa-mobile-root {
     height: 26px;
     z-index: 15;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
-    padding: 0 10px;
+    gap: 6px;
+    padding: 0 8px;
     background: rgba(5, 11, 6, 0.62);
     border: 1px solid var(--pa-line);
     border-radius: 6px;
     font-size: 11px;
+    overflow: hidden;
     transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
@@ -186,7 +187,7 @@ body.pa-use-native-bg #pa-mobile-root {
 
 .pa-compass-wrap {
     position: relative;
-    width: 164px;
+    width: clamp(110px, 22vw, 164px);
     height: 20px;
     padding: 0;
     background: transparent;
@@ -520,11 +521,13 @@ body.pa-use-native-bg #pa-mobile-root {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 7px 12px;
+    gap: 6px;
+    padding: 6px 10px;
     border-radius: 12px;
     background: rgba(5, 14, 7, 0.72);
     border: 1px solid var(--pa-line-strong);
+    max-width: 100%;
+    overflow: hidden;
 }
 body.pa-reading-glass .pa-lobby-head {
     background: rgba(0, 0, 0, 0.34);
@@ -809,6 +812,9 @@ body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
     border-radius: 2px;
 }
 #pa-chat-slot .mes {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
     background: rgba(10, 20, 12, 0.55) !important;
     border: 1px solid rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.22) !important;
     border-radius: 8px !important;
@@ -816,6 +822,11 @@ body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
     margin: 0 0 10px !important;
     color: #e4f5e4 !important;
     box-shadow: none !important;
+}
+#pa-chat-slot .mes_block {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
 }
 #pa-chat-slot .mes[is_user="true"] {
     background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.10) !important;
@@ -829,9 +840,21 @@ body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
     25%, 60% { box-shadow: 0 0 0 2px var(--pa-color), 0 0 18px var(--pa-glow); }
 }
 #pa-chat-slot .mes_text {
+    min-width: 0 !important;
+    max-width: 100% !important;
     font-size: var(--pa-chat-fs) !important;
     line-height: 1.68 !important;
     color: #e8f6e8 !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+#pa-chat-slot .mes_text :is(img, video, iframe, canvas, svg, hr) {
+    max-width: 100% !important;
+}
+#pa-chat-slot .mes_text table {
+    display: block !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
 }
 #pa-chat-slot .mes_text em {
     color: var(--pa-dim) !important;
@@ -843,6 +866,10 @@ body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
 #pa-chat-slot .mes .avatar img {
     border-radius: 6px !important;
     border: 1px solid var(--pa-line-strong) !important;
+}
+#pa-chat-slot .mes_buttons {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
 }
 #pa-chat-slot .mes_buttons,
 #pa-chat-slot .mes .swipe_left,
@@ -1306,14 +1333,16 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: min(44vw, 330px);
-    min-width: 260px;
+    width: min(46vw, 310px);
+    min-width: 240px;
+    max-width: 82vw;
     z-index: 45;
     display: flex;
     flex-direction: column;
     background: rgba(5, 12, 6, 0.94);
     border-color: var(--pa-line-strong);
     box-shadow: 0 0 32px rgba(0, 0, 0, 0.78);
+    overflow: hidden;
     transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
     will-change: transform;
 }
@@ -1397,11 +1426,18 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     padding: 8px 10px 18px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+.pa-drawer-body * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 /* 通用侧栏组件 */
@@ -1928,6 +1964,7 @@ body.pa-kb-open #send_textarea.pa-native-ta {
 }
 .pa-tag,
 .pa-magic-pill {
+    max-width: 100%;
     padding: 2px 6px;
     border-radius: 4px;
     border: 1px solid var(--pa-line);
@@ -1935,6 +1972,8 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     color: var(--pa-color);
     font-size: 10px;
     font-family: inherit;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 .pa-tag em {
     font-style: normal;
@@ -1970,17 +2009,22 @@ body.pa-kb-open #send_textarea.pa-native-ta {
 }
 .pa-seg-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
 }
 .pa-seg-row button {
-    flex: 1;
-    padding: 6px 4px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 3px;
     border-radius: 5px;
     border: 1px solid var(--pa-line);
     background: transparent;
     color: var(--pa-dim);
     font-family: inherit;
-    font-size: 11px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: pointer;
 }
 .pa-seg-row button.is-on {
@@ -2074,8 +2118,9 @@ body.pa-kb-open #send_textarea.pa-native-ta {
 .pa-vats-node.pos-6 { top: 68px; left: 2px; }
 
 .pa-wl-panel {
-    width: min(76vw, 480px);
-    max-height: 82vh;
+    width: min(82vw, 460px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(var(--pa-vh, 100dvh) - 24px);
     background: rgba(5, 13, 6, 0.96);
     border: 1px solid var(--pa-color);
     border-radius: 10px;
@@ -2087,10 +2132,18 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--pa-line);
 }
+.pa-wl-head strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .pa-wl-close {
+    flex: none;
     border: 1px solid var(--pa-line);
     background: transparent;
     color: var(--pa-color);
@@ -2102,6 +2155,8 @@ body.pa-kb-open #send_textarea.pa-native-ta {
 .pa-wl-body {
     padding: 10px;
     overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -2138,9 +2193,9 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     padding: 0;
 }
 .pa-robco-sheet {
-    width: min(92vw, 720px);
-    max-width: 96vw;
-    min-width: 310px;
+    width: min(88vw, 640px);
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    min-width: 0;
     height: var(--pa-vh, 100dvh);
     max-height: var(--pa-vh, 100dvh);
     background: rgba(5, 13, 6, 0.96);
@@ -2155,9 +2210,9 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 body.pa-reading-glass .pa-robco-sheet {
-    background: rgba(6, 12, 8, 0.86);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: rgba(6, 12, 8, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-right-color: rgba(255, 255, 255, 0.16);
 }
 .pa-robco-backdrop.is-open .pa-robco-sheet {
@@ -2168,6 +2223,7 @@ body.pa-reading-glass .pa-robco-sheet {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--pa-line);
     color: var(--pa-color);
@@ -2176,6 +2232,7 @@ body.pa-reading-glass .pa-robco-sheet {
     font-weight: 700;
 }
 .pa-robco-close {
+    flex: none;
     padding: 4px 10px;
     border-radius: 8px;
     border: 1px solid var(--pa-line-strong);
@@ -2189,50 +2246,68 @@ body.pa-reading-glass .pa-robco-sheet {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 8px 10px 24px;
+    padding: 10px 12px 28px;
 }
 .pa-robco-body * {
     box-sizing: border-box;
 }
-/* 整体等比缩小原生预设/世界书/扩展/API 界面，免左右滑动即可一屏看清全部文字 */
+/* 深度移动端自适应重排：彻底消灭酒馆原生面板（预设/世界书/扩展/API/角色）的横向溢出，无需左右滑动 */
 .pa-mounted-native-panel {
     position: static !important;
+    inset: auto !important;
     width: 100% !important;
     max-width: 100% !important;
+    min-width: 0 !important;
     height: auto !important;
     max-height: none !important;
     opacity: 1 !important;
     visibility: visible !important;
     transform: none !important;
-    zoom: 0.75;
+    zoom: 1 !important;
+    overflow-x: hidden !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     color: #e3f7e3 !important;
+    font-size: 13px !important;
     padding: 0 !important;
     margin: 0 !important;
 }
-@media (max-width: 740px) {
-    .pa-mounted-native-panel {
-        zoom: 0.68;
-    }
-}
 .pa-robco-body .pa-mounted-native-panel * {
-    min-width: 0;
-    max-width: 100%;
+    min-width: 0 !important;
+    max-width: 100% !important;
 }
-.pa-robco-body .pa-mounted-native-panel .completion_prompt_manager_prompt_name,
-.pa-robco-body .pa-mounted-native-panel .world_entry_form_control,
-.pa-robco-body .pa-mounted-native-panel .inline-drawer-header {
+.pa-robco-body .pa-mounted-native-panel :is(.flex-container, .range-block, .world_entry_form_control, .completion_prompt_manager_header, .completion_prompt_manager_prompt, .inline-drawer-header, .title_restorable, #character_search_bar, .form_create_bottom_buttons_block, .extension_block) {
+    flex-wrap: wrap !important;
+    row-gap: 6px;
+}
+.pa-robco-body .pa-mounted-native-panel :is(select, .select2-container, textarea, input[type="text"], input[type="search"], input[type="url"], input[type="password"], input[type="email"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+.pa-robco-body .pa-mounted-native-panel :is(.completion_prompt_manager_prompt_name, .world_entry_form_control, .inline-drawer-header, label, h1, h2, h3, h4, p, span, .menu_button, button) {
     white-space: normal !important;
     word-break: break-word !important;
     overflow-wrap: anywhere !important;
 }
-.pa-robco-body :is(input[type="text"], input[type="search"], select, textarea) {
+.pa-robco-body .pa-mounted-native-panel table {
+    display: block !important;
+    width: 100% !important;
     max-width: 100% !important;
-    min-width: 0 !important;
+    overflow-x: auto !important;
+}
+.pa-robco-body .pa-mounted-native-panel :is(pre, code) {
+    max-width: 100% !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+}
+.pa-robco-body .pa-mounted-native-panel :is(img, video, iframe, canvas) {
+    max-width: 100% !important;
+    height: auto;
 }
 
 /* 提升酒馆原生弹窗、可拖动窗口与酒馆助手/QR浮窗层级，防止被 HUD 遮挡 */
@@ -2270,9 +2345,29 @@ body.pa-mobile-active .tippy-box {
 }
 body.pa-mobile-active .popup,
 body.pa-mobile-active dialog.popup,
-body.pa-mobile-active #dialogue_popup {
-    max-width: 94vw !important;
-    max-height: 92vh !important;
+body.pa-mobile-active #dialogue_popup,
+body.pa-mobile-active #select_chat_popup,
+body.pa-mobile-active #shadow_select_chat_popup,
+body.pa-mobile-active #character_popup,
+body.pa-mobile-active #world_popup,
+body.pa-mobile-active .qr--popout,
+body.pa-mobile-active .ui-dialog,
+body.pa-mobile-active #movingDivs > *,
+body.pa-mobile-active .draggable {
+    max-width: calc(100vw - 16px) !important;
+    min-width: 0 !important;
+    max-height: calc(var(--pa-vh, 100dvh) - 16px) !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+}
+body.pa-mobile-active :is(.popup, dialog.popup, #dialogue_popup, #select_chat_popup, #character_popup, #world_popup, .qr--popout, .ui-dialog) * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+}
+body.pa-mobile-active :is(.popup, dialog.popup, #dialogue_popup, #select_chat_popup, #character_popup, #world_popup) .flex-container {
+    flex-wrap: wrap !important;
 }
 #pa-chat-slot .mes_edit_textarea {
     background: rgba(4, 14, 6, 0.92) !important;
@@ -2418,8 +2513,10 @@ body.pa-reading-glass .pa-action-popover {
 .pa-boot-inner {
     display: flex;
     align-items: center;
-    gap: 24px;
-    padding: 16px 28px;
+    gap: 16px;
+    padding: 14px 20px;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
     border: 1px solid var(--pa-line-strong);
     border-radius: 10px;
     background: rgba(4, 12, 5, 0.86);
