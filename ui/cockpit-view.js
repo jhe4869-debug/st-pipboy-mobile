@@ -492,17 +492,19 @@ export class CockpitView {
             this.mounted.qr = false;
         }
 
-        // 2. 扫描 #form_sheld / #send_form 下第三方扩展（如酒馆助手）直接注入的按钮栏
+        // 2. 扫描 #form_sheld / #send_form 下第三方扩展（如酒馆助手）直接注入的可见按钮栏
         const coreIds = new Set([
             'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
             'send_but', 'mes_stop', 'options', 'extensionsMenu', 'media_attachment_container',
-            'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea'
+            'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea', 'dialogue_del_mes',
+            'qr--popoutTrigger', 'sd_gen_progress'
         ]);
         const containers = [document.querySelector('#form_sheld'), document.querySelector('#send_form')].filter(Boolean);
         for (const container of containers) {
             for (const child of Array.from(container.children || [])) {
                 if (!child || child.nodeType !== 1 || coreIds.has(child.id) || slot.contains(child)) continue;
                 if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+                if (child.hidden || child.style?.display === 'none' || child.classList?.contains('displayNone') || child.classList?.contains('hidden')) continue;
                 const idCls = `${child.id || ''} ${child.className || ''}`;
                 const looksLikeBar = /qr|script|button|tavern|th[-_]/i.test(idCls);
                 const hasBtns = Boolean(child.querySelector?.('.qr--button, button, .menu_button, [role="button"]'));
@@ -524,7 +526,7 @@ export class CockpitView {
             count += 1;
         }
         const tag = this.el.querySelector('#pa-gauge-rads .pa-gauge-tag');
-        if (tag) tag.textContent = count > 0 ? `QR(${count}) · RADS` : 'QR · RADS';
+        if (tag) tag.textContent = count > 0 ? `QR(${count})` : 'QR · RAD';
 
         if (autoOpen) {
             if (count > 0 && !this._qrUserCollapsed) {

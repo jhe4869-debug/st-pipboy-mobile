@@ -416,9 +416,15 @@ body.pa-use-native-bg #pa-mobile-root {
 }
 .pa-corner-gauge.is-bl {
     left: max(6px, env(safe-area-inset-left, 0px));
+    width: 68px;
+    max-width: 68px;
+    box-sizing: border-box;
 }
 .pa-corner-gauge.is-br {
     right: max(6px, env(safe-area-inset-right, 0px));
+    width: 68px;
+    max-width: 68px;
+    box-sizing: border-box;
 }
 .pa-gauge-val {
     margin-top: -12px;
@@ -804,8 +810,8 @@ body.pa-reading-glass .pa-lobby-foot {
     width: 3px;
 }
 body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
-    width: 0;
-    display: none;
+    width: 0 !important;
+    display: none !important;
 }
 #pa-chat-slot #chat::-webkit-scrollbar-thumb {
     background: var(--pa-line-strong);
@@ -997,82 +1003,111 @@ body.pa-reading-glass #pa-chat-slot .mes_text details {
 .pa-composer-dock {
     position: absolute;
     bottom: max(6px, env(safe-area-inset-bottom, 0px));
-    left: max(76px, calc(env(safe-area-inset-left, 0px) + 74px));
-    right: max(76px, calc(env(safe-area-inset-right, 0px) + 74px));
+    left: max(80px, calc(env(safe-area-inset-left, 0px) + 78px));
+    right: max(80px, calc(env(safe-area-inset-right, 0px) + 78px));
     z-index: 18;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     transition: opacity 0.22s ease;
 }
 
 .pa-attach-slot:empty {
     display: none;
 }
-/* QR 与酒馆助手脚本按钮槽：有按钮时自动展开，也可点左下角手动折叠 */
+/* QR 与酒馆助手脚本按钮槽：块级不压扁，高对比暗底防正文透字 */
 .pa-qr-slot {
     display: none;
 }
 .pa-qr-slot.is-open {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 82px;
+    display: block;
+    max-height: 118px;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 4px 6px;
+    overscroll-behavior: contain;
+    padding: 6px 8px;
     border-radius: 10px;
-    background: rgba(5, 14, 7, 0.86);
+    background: rgba(4, 12, 6, 0.94);
     border: 1px solid var(--pa-line-strong);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.72);
 }
 body.pa-reading-glass .pa-qr-slot.is-open {
-    background: rgba(0, 0, 0, 0.46);
-    backdrop-filter: blur(15px);
-    -webkit-backdrop-filter: blur(15px);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(5, 13, 7, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: var(--pa-line-strong);
 }
-.pa-qr-slot #qr--bar,
-.pa-qr-slot .pa-ext-bar {
+.pa-qr-slot #qr--bar {
     display: flex !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     align-items: center !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
     gap: 6px !important;
+    position: static !important;
+    transform: none !important;
     width: 100% !important;
-    padding: 2px 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
     margin: 0 !important;
+    overflow: visible !important;
     background: transparent !important;
     border: none !important;
     opacity: 1 !important;
     visibility: visible !important;
-    height: auto !important;
-    min-height: 0 !important;
 }
-.pa-qr-slot #qr--bar .qr--buttons,
-.pa-qr-slot .pa-ext-bar .qr--buttons {
+.pa-qr-slot #qr--bar .qr--buttons {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     gap: 6px !important;
-    flex: none !important;
-    width: auto !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 2px 0 !important;
+    height: auto !important;
     opacity: 1 !important;
     visibility: visible !important;
 }
-.pa-qr-slot :is(button, .qr--button, .menu_button, a) {
-    flex: none !important;
+.pa-qr-slot .pa-ext-bar:not(.displayNone):not(.hidden):not([hidden]) {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 4px 0 0 !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    background: transparent !important;
+    border: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+.pa-qr-slot .pa-ext-bar:first-child {
+    margin-top: 0 !important;
+}
+.pa-qr-slot #qr--bar .qr--button,
+.pa-qr-slot #qr--bar .menu_button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
     white-space: nowrap !important;
-    padding: 4px 10px !important;
-    font-size: 11px !important;
-    line-height: 1.3 !important;
     background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.16) !important;
     border: 1px solid var(--pa-line-strong) !important;
     color: var(--pa-color) !important;
-    border-radius: 8px !important;
+    border-radius: 7px !important;
+    box-sizing: border-box !important;
     opacity: 1 !important;
     visibility: visible !important;
 }
