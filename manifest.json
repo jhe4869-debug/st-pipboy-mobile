@@ -1,0 +1,11 @@
+{
+    "display_name": "PIP-OS Mobile // 动力装甲横屏终端",
+    "loading_order": 20,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Yanyan",
+    "version": "1.0.0",
+    "homePage": ""
+}
