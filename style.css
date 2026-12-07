@@ -816,6 +816,8 @@ body.pa-reading-glass .pa-lobby-foot {
     overflow-y: auto !important;
     overflow-x: hidden !important;
     scroll-behavior: auto !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
     -webkit-overflow-scrolling: touch !important;
     background: transparent !important;
     border: none !important;
@@ -826,15 +828,9 @@ body.pa-reading-glass .pa-lobby-foot {
     margin-bottom: 2px !important;
 }
 #pa-chat-slot #chat::-webkit-scrollbar {
-    width: 3px;
-}
-body.pa-reading-glass #pa-chat-slot #chat::-webkit-scrollbar {
     width: 0 !important;
+    height: 0 !important;
     display: none !important;
-}
-#pa-chat-slot #chat::-webkit-scrollbar-thumb {
-    background: var(--pa-line-strong);
-    border-radius: 2px;
 }
 #pa-chat-slot .mes {
     max-width: 100% !important;

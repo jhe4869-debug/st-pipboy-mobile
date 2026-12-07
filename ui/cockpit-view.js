@@ -286,7 +286,7 @@ export class CockpitView {
         });
     }
 
-    // ==================== 贴边「棘轮刻度滚条」：真实驱动聊天滚动 + 进度滑块 + 咔嗒震动 ====================
+    // ==================== 贴边「棘轮刻度滚条」：1:1 替代原生滚动条（点哪滑哪 + 拖拽跟手 + 咔嗒震动） ====================
     _getChatScroller() {
         const pool = [
             this.el.querySelector('#pa-chat-slot #chat'),
@@ -312,136 +312,104 @@ export class CockpitView {
         if (!thumb || !scroller) return;
         const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
         const ratio = Math.max(0, Math.min(1, scroller.scrollTop / maxScroll));
-        thumb.style.top = `${(8 + ratio * 84).toFixed(1)}%`;
+        thumb.style.top = `${(6 + ratio * 88).toFixed(1)}%`;
     }
 
     _bindScrollRuler() {
         const ruler = this.el.querySelector('#pa-scroll-ruler');
         const track = this.el.querySelector('#pa-ruler-track');
+        const thumb = this.el.querySelector('#pa-scroll-ruler .pa-ruler-thumb');
         const compass = this.el.querySelector('#pa-compass-track');
         if (!ruler || !track) return;
 
-        let activePid = null;
+        let mouseDragging = false;
         let touchDragging = false;
         let lastY = 0;
-        let lastTime = 0;
         let tickAccum = 0;
-        const TICK_STEP = 14;
+        const TICK_STEP = 12;
 
-        const applyDelta = (dy) => {
+        const scrubToClientY = (clientY, isStart = false) => {
+            const rect = ruler.getBoundingClientRect();
+            const pad = 8;
+            const usable = Math.max(1, rect.height - pad * 2);
+            const ratio = Math.max(0, Math.min(1, (clientY - rect.top - pad) / usable));
+
             const scroller = this._getChatScroller();
-            if (!scroller) return;
-            const scrollDelta = dy * 5.0;
-            if (scroller.style.scrollBehavior !== 'auto') scroller.style.scrollBehavior = 'auto';
-            scroller.scrollTop = scroller.scrollTop + scrollDelta;
-            this._rulerOffset += dy;
-            track.style.backgroundPositionY = `${this._rulerOffset.toFixed(1)}px`;
-            this._syncRulerThumb();
+            if (scroller) {
+                const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+                if (scroller.style.scrollBehavior !== 'auto') scroller.style.scrollBehavior = 'auto';
+                scroller.scrollTop = Math.round(ratio * maxScroll);
+            }
+
+            if (thumb) {
+                thumb.style.top = `${(6 + ratio * 88).toFixed(1)}%`;
+            }
+
+            const dy = isStart ? 0 : (clientY - lastY);
+            lastY = clientY;
+            if (dy) {
+                this._rulerOffset += dy;
+                track.style.backgroundPositionY = `${this._rulerOffset.toFixed(1)}px`;
+                tickAccum += dy;
+                if (Math.abs(tickAccum) >= TICK_STEP) {
+                    tickAccum = tickAccum % TICK_STEP;
+                    this.app.audio.playDialTick(true);
+                }
+            }
 
             if (compass && !this.gyroActive) {
-                const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
-                const ratio = (scroller.scrollTop / maxScroll) - 0.5;
-                compass.style.transform = `translate3d(${(-ratio * 60).toFixed(1)}px, 0, 0)`;
-            }
-
-            tickAccum += dy;
-            if (Math.abs(tickAccum) >= TICK_STEP) {
-                tickAccum = tickAccum % TICK_STEP;
-                this.app.audio.playDialTick(true);
+                compass.style.transform = `translate3d(${(-(ratio - 0.5) * 60).toFixed(1)}px, 0, 0)`;
             }
         };
 
-        const stopInertia = () => {
-            if (this._rulerInertiaRaf) {
-                cancelAnimationFrame(this._rulerInertiaRaf);
-                this._rulerInertiaRaf = 0;
-            }
-        };
-
-        const startDrag = (clientY) => {
-            stopInertia();
-            lastY = clientY;
-            lastTime = performance.now();
-            this._rulerVelocity = 0;
-            tickAccum = 0;
-            ruler.classList.add('is-dragging');
-            this.app.audio.playDialTick(true);
-        };
-
-        const moveDrag = (clientY) => {
-            const now = performance.now();
-            const dy = clientY - lastY;
-            if (Math.abs(dy) < 0.2) return;
-            const dt = Math.max(8, now - lastTime);
-            lastY = clientY;
-            lastTime = now;
-            this._rulerVelocity = (dy / dt) * 16;
-            applyDelta(dy);
-        };
-
-        const finishDrag = () => {
-            ruler.classList.remove('is-dragging');
-            if (performance.now() - lastTime > 90) this._rulerVelocity = 0;
-            let v = Math.max(-36, Math.min(36, this._rulerVelocity));
-            if (Math.abs(v) > 1.2) {
-                const step = () => {
-                    v *= 0.90;
-                    if (Math.abs(v) < 0.35) {
-                        this._rulerInertiaRaf = 0;
-                        return;
-                    }
-                    applyDelta(v);
-                    this._rulerInertiaRaf = requestAnimationFrame(step);
-                };
-                this._rulerInertiaRaf = requestAnimationFrame(step);
-            }
-        };
-
-        ruler.addEventListener('pointerdown', (e) => {
-            if (e.pointerType === 'touch') return;
-            e.preventDefault();
-            e.stopPropagation();
-            activePid = e.pointerId;
-            startDrag(e.clientY);
-            try { ruler.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        });
-
-        ruler.addEventListener('pointermove', (e) => {
-            if (activePid !== e.pointerId) return;
-            e.preventDefault();
-            moveDrag(e.clientY);
-        }, { passive: false });
-
-        const onPointerEnd = (e) => {
-            if (activePid !== e.pointerId) return;
-            activePid = null;
-            finishDrag();
-        };
-        ruler.addEventListener('pointerup', onPointerEnd);
-        ruler.addEventListener('pointercancel', onPointerEnd);
-
+        // 触屏：touchstart 绑在滚轮上，touchmove/touchend 绑在 window 上，手指滑偏出细条也能全程跟手不断触
         ruler.addEventListener('touchstart', (e) => {
             if (!e.touches.length) return;
             e.preventDefault();
             e.stopPropagation();
             touchDragging = true;
-            startDrag(e.touches[0].clientY);
+            tickAccum = 0;
+            ruler.classList.add('is-dragging');
+            this.app.audio.playDialTick(true);
+            scrubToClientY(e.touches[0].clientY, true);
         }, { passive: false });
 
-        ruler.addEventListener('touchmove', (e) => {
+        window.addEventListener('touchmove', (e) => {
             if (!touchDragging || !e.touches.length) return;
             e.preventDefault();
-            e.stopPropagation();
-            moveDrag(e.touches[0].clientY);
+            scrubToClientY(e.touches[0].clientY, false);
         }, { passive: false });
 
-        const onTouchEnd = () => {
+        const endTouch = () => {
             if (!touchDragging) return;
             touchDragging = false;
-            finishDrag();
+            ruler.classList.remove('is-dragging');
         };
-        ruler.addEventListener('touchend', onTouchEnd, { passive: true });
-        ruler.addEventListener('touchcancel', onTouchEnd, { passive: true });
+        window.addEventListener('touchend', endTouch, { passive: true });
+        window.addEventListener('touchcancel', endTouch, { passive: true });
+
+        // 桌面/鼠标兼容
+        ruler.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            mouseDragging = true;
+            tickAccum = 0;
+            ruler.classList.add('is-dragging');
+            this.app.audio.playDialTick(true);
+            scrubToClientY(e.clientY, true);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!mouseDragging) return;
+            e.preventDefault();
+            scrubToClientY(e.clientY, false);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!mouseDragging) return;
+            mouseDragging = false;
+            ruler.classList.remove('is-dragging');
+        });
     }
 
     // ==================== 左右边缘向内滑动呼出副屏（避让安卓 0~20px 系统侧滑返回区） ====================
