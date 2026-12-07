@@ -28,8 +28,11 @@
     --pa-glass-a: 0.68;
     --pa-chat-fs: 14px;
     --pa-scanline: 0.20;
-    --pa-vh: 100dvh;
+    --pa-vh: 100vh;
     --pa-font: 'OverseerPip', 'PingFang SC', 'SF Mono', system-ui, sans-serif;
+}
+@supports (height: 100dvh) {
+    :root { --pa-vh: 100dvh; }
 }
 
 .pa-hidden {
@@ -226,10 +229,15 @@ body.pa-use-native-bg #pa-mobile-root {
     align-items: center;
     justify-content: flex-end;
     gap: 5px;
+    min-width: 0;
     font-size: 10px;
     color: var(--pa-dim);
     white-space: nowrap;
     overflow: hidden;
+}
+.pa-top-right-meta > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .pa-weather-ic {
     width: 14px;
@@ -460,16 +468,15 @@ body.pa-use-native-bg #pa-mobile-root {
     display: flex;
     flex-direction: column;
 }
-/* 经典四角 RobCo 瞄准角标 */
-.pa-chat-glass::before,
-.pa-chat-glass::after {
+/* 经典 RobCo 终端内框 */
+.pa-chat-glass::before {
     content: '';
     position: absolute;
     inset: 4px;
     pointer-events: none;
     z-index: 3;
     border-radius: 5px;
-    border: 1px solid rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.14);
+    border: 1px solid rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.18);
 }
 
 .pa-chat-slot {
@@ -1141,6 +1148,9 @@ body.pa-kb-open .pa-stage-main {
     right: max(6px, env(safe-area-inset-right, 0px));
     bottom: 40px;
 }
+body.pa-kb-open .pa-cockpit.is-lobby-home .pa-stage-main {
+    bottom: 4px;
+}
 body.pa-kb-open .pa-composer-dock {
     left: max(6px, env(safe-area-inset-left, 0px));
     right: max(6px, env(safe-area-inset-right, 0px));
@@ -1616,10 +1626,26 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     aspect-ratio: 16 / 10;
     border-radius: 6px;
     border: 1px solid var(--pa-line-strong);
+    background: #040a05;
+    overflow: hidden;
+}
+.pa-radar-box::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--map-bg);
     background-size: cover;
     background-position: center;
-    overflow: hidden;
-    filter: sepia(100%) hue-rotate(70deg) saturate(260%) brightness(0.75);
+    filter: grayscale(100%) contrast(1.2) brightness(0.45);
+    pointer-events: none;
+}
+.pa-radar-box::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.18);
+    mix-blend-mode: color;
+    pointer-events: none;
 }
 .pa-radar-sweep {
     position: absolute;
@@ -1911,6 +1937,11 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+@media (max-height: 320px) {
+    .pa-vats-ring {
+        transform: scale(0.84);
+    }
 }
 .pa-vats-reticle {
     position: absolute;

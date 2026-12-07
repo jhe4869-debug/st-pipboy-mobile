@@ -351,6 +351,7 @@ export class CockpitView {
             if (activePid !== e.pointerId) return;
             activePid = null;
             ruler.classList.remove('is-dragging');
+            if (performance.now() - lastTime > 90) this._rulerVelocity = 0;
             let v = Math.max(-28, Math.min(28, this._rulerVelocity));
             if (Math.abs(v) > 1.2) {
                 const step = () => {
@@ -457,6 +458,11 @@ export class CockpitView {
     }
 
     // ==================== 软键盘弹出自适应（安卓横屏基准高度隔离，彻底杜绝竖转横锁死） ====================
+    refreshViewport(resetBase = false) {
+        if (resetBase) this._baseLandscapeH = 0;
+        if (typeof this._updateViewport === 'function') this._updateViewport();
+    }
+
     _bindVisualViewport() {
         const vv = window.visualViewport;
         this._baseLandscapeH = 0;
@@ -500,6 +506,7 @@ export class CockpitView {
                 this.app.glStage?.setPaused(false);
             }
         };
+        this._updateViewport = update;
         if (vv) {
             vv.addEventListener('resize', update, { passive: true });
             vv.addEventListener('scroll', update, { passive: true });
@@ -510,14 +517,18 @@ export class CockpitView {
             setTimeout(update, 160);
         }, { passive: true });
         document.addEventListener('focusin', (e) => {
+            const tag = e.target?.tagName;
             if (e.target?.id === 'send_textarea') {
                 update();
                 const slot = this.el.querySelector('#pa-chat-slot');
                 if (slot) requestAnimationFrame(() => { slot.scrollTop = slot.scrollHeight; });
+            } else if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                update();
             }
         });
         document.addEventListener('focusout', (e) => {
-            if (e.target?.id === 'send_textarea') setTimeout(update, 120);
+            const tag = e.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA') setTimeout(update, 120);
         });
         update();
     }
@@ -1021,7 +1032,9 @@ export class CockpitView {
     restoreNative() {
         if (this.miniTimer) { clearInterval(this.miniTimer); this.miniTimer = null; }
         if (this.lyricTimer) { clearInterval(this.lyricTimer); this.lyricTimer = null; }
+        if (this.staticTimer) { clearTimeout(this.staticTimer); this.staticTimer = null; }
         if (this._gyroRaf) { cancelAnimationFrame(this._gyroRaf); this._gyroRaf = 0; }
+        if (this._rulerInertiaRaf) { cancelAnimationFrame(this._rulerInertiaRaf); this._rulerInertiaRaf = 0; }
         if (this._chatObserver) { this._chatObserver.disconnect(); this._chatObserver = null; }
         this.app.audio.setRadioTimeUpdateHandler(null);
         this.qrOpen = false;

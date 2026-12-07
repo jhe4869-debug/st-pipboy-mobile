@@ -113,8 +113,7 @@ export class BootOverlay {
             this._stopVaultBoy();
             return false;
         }
-        const activeTag = document.activeElement?.tagName;
-        if (!this.isPortrait && (document.body.classList.contains('pa-kb-open') || activeTag === 'TEXTAREA' || activeTag === 'INPUT')) {
+        if (!this.isPortrait && document.body.classList.contains('pa-kb-open')) {
             return false;
         }
         const portrait = window.innerHeight > window.innerWidth + 20;
@@ -260,6 +259,14 @@ export class BootOverlay {
                 cb();
             }
         }, 280);
+    }
+
+    cancelBoot() {
+        this.bootRunning = false;
+        this._clearBootTimers();
+        this._onBootDone = null;
+        this.bootEl.classList.add('pa-hidden');
+        this.bootEl.classList.remove('is-fading');
     }
 
     _clearBootTimers() {

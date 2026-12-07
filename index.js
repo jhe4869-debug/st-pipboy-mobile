@@ -65,7 +65,11 @@ class PipBoyMobileApp {
         }
         const ctx = this.bridge.getContext();
         const stSaved = ctx?.extensionSettings?.[EXTENSION_KEY] || {};
-        const merged = Object.assign({}, DEFAULT_CONFIG, localSaved, stSaved);
+        const localTs = Number(localSaved?._savedAt || 0);
+        const stTs = Number(stSaved?._savedAt || 0);
+        const merged = localTs > stTs
+            ? Object.assign({}, DEFAULT_CONFIG, stSaved, localSaved)
+            : Object.assign({}, DEFAULT_CONFIG, localSaved, stSaved);
         if (!Array.isArray(merged.phosphorRGB) || merged.phosphorRGB.length !== 3) {
             merged.phosphorRGB = [...DEFAULT_CONFIG.phosphorRGB];
         }
@@ -77,6 +81,7 @@ class PipBoyMobileApp {
     }
 
     saveConfig() {
+        this.config._savedAt = Date.now();
         try {
             localStorage.setItem('pipos_mobile_cfg', JSON.stringify(this.config));
         } catch { /* ignore */ }
@@ -142,6 +147,10 @@ class PipBoyMobileApp {
         this.scrimEl.addEventListener('click', () => this.closeDrawers());
         this.rootEl.appendChild(this.scrimEl);
 
+        if (this.config.enabled === false) {
+            this.isNativeMode = true;
+        }
+
         this.leftDrawer = new LeftDrawer(this.rootEl, this);
         this.rightDrawer = new RightDrawer(this.rootEl, this);
         this.boot = new BootOverlay(this.rootEl, this);
@@ -150,8 +159,7 @@ class PipBoyMobileApp {
         this.bindSillyTavernEvents();
         this._bindAutoFullscreenOnce();
 
-        if (this.config.enabled === false) {
-            this.isNativeMode = true;
+        if (this.isNativeMode) {
             this.rootEl.classList.add('pa-hidden');
             this.glStage.setPaused(true);
             return;
@@ -234,6 +242,7 @@ class PipBoyMobileApp {
     openDrawer(side) {
         if (this.activeDrawer === side) return;
         this.closeDrawers(true);
+        this.cockpit?.closeActionPopover();
         this.activeDrawer = side;
         this.scrimEl.classList.add('is-on');
         if (side === 'left') this.leftDrawer.open();
@@ -258,6 +267,8 @@ class PipBoyMobileApp {
         if (this.isNativeMode) {
             this.audio.playPaExit();
             this.closeDrawers(true);
+            this.boot?.cancelBoot();
+            this.boot?.checkOrientation();
             this.bridge.closeNativeDrawer(true);
             this.bridge.closeAllFloatingMenus();
             this.cockpit.restoreNative();
@@ -277,6 +288,7 @@ class PipBoyMobileApp {
             this.exitFullscreenAndUnlock();
         } else {
             this.rootEl.classList.remove('pa-hidden');
+            this.cockpit.refreshViewport?.(true);
             this.cockpit.mountNative();
             if (!this.glStage.hasTex.bg) {
                 this.glStage.loadScene(this.config.lobbyScene);
@@ -330,7 +342,10 @@ class PipBoyMobileApp {
                 if (this.leftDrawer?.isOpen) this.leftDrawer.render();
             });
         }
-        ['SETTINGS_UPDATED', 'ONLINE_STATUS_CHANGED', 'PRESET_CHANGED', 'WORLDINFO_SETTINGS_UPDATED', 'PERSONA_CHANGED'].forEach((k) => {
+        [
+            'APP_READY', 'CHARACTER_EDITED', 'CHARACTER_DELETED', 'CHARACTER_DUPLICATED',
+            'SETTINGS_UPDATED', 'ONLINE_STATUS_CHANGED', 'PRESET_CHANGED', 'WORLDINFO_SETTINGS_UPDATED', 'PERSONA_CHANGED'
+        ].forEach((k) => {
             if (event_types[k]) eventSource.on(event_types[k], onRefresh);
         });
     }

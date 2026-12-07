@@ -94,15 +94,24 @@ export class GLStage {
             'prydwen':      { id: 1, weather: 4, file: 'lobby/prydwen-bg.jpg' },
             'glowing-sea':  { id: 0, weather: 3, file: 'lobby/glowing-sea-bg.jpg' }
         };
-        this.currentSceneName = sceneName || 'red-rocket';
-        const target = map[this.currentSceneName] || map['red-rocket'];
+        const targetName = sceneName || 'red-rocket';
+        this.currentSceneName = targetName;
+        const target = map[targetName] || map['red-rocket'];
         this.sceneId = target.id;
         this.weatherMode = target.weather;
 
-        if (!this.gl) return;
+        if (!this.gl) {
+            if (this.canvas) {
+                this.canvas.style.background = `url('${this.loader.baseUrl}/assets/${target.file}') center/cover no-repeat, radial-gradient(circle at 60% 35%, #231910 0%, #090c09 75%)`;
+            }
+            return;
+        }
         const { ok } = await this.loader.loadImage(target.file);
+        if (this.currentSceneName !== targetName) return;
         if (ok) {
-            this.textures.bg = await this.loader.getGLTexture(this.gl, target.file);
+            const tex = await this.loader.getGLTexture(this.gl, target.file);
+            if (this.currentSceneName !== targetName) return;
+            this.textures.bg = tex;
             this.hasTex.bg = true;
         } else {
             this.textures.bg = this.placeholderTex;
@@ -272,6 +281,8 @@ export class GLStage {
         gl.attachShader(prog, vs);
         gl.attachShader(prog, fs);
         gl.linkProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
             console.warn('[PIP-OS Mobile] WebGL2 program link failed:', gl.getProgramInfoLog(prog));
             gl.deleteProgram(prog);

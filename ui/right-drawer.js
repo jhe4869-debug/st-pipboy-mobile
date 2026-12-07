@@ -126,6 +126,11 @@ export class RightDrawer {
             this.app.cockpit.setPureView(true);
         });
         this.el.querySelector('#pa-act-fs')?.addEventListener('click', () => this._toggleFullscreen());
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && this.isOpen && this.activeTab === 'RADIO' && !this.fftRaf) {
+                this._startFft();
+            }
+        });
     }
 
     async _toggleFullscreen() {
@@ -292,9 +297,17 @@ export class RightDrawer {
     async _stepTrack(dir, allowTravis = false) {
         const pool = this._getVisibleTracks();
         if (!pool.length) return;
-        const pick = this.radioShuffle
-            ? pool[Math.floor(Math.random() * pool.length)]
-            : pool[(pool.findIndex((t) => t.idx === this.activeTrackIdx) + dir + pool.length) % pool.length];
+        let pick;
+        if (this.radioShuffle) {
+            const candidates = pool.length > 1 ? pool.filter((t) => t.idx !== this.activeTrackIdx) : pool;
+            pick = candidates[Math.floor(Math.random() * candidates.length)];
+        } else {
+            const curIdx = pool.findIndex((t) => t.idx === this.activeTrackIdx);
+            const nextIdx = curIdx < 0
+                ? (dir >= 0 ? 0 : pool.length - 1)
+                : (curIdx + dir + pool.length) % pool.length;
+            pick = pool[nextIdx];
+        }
         await this._playTrack(pick.idx, allowTravis);
     }
 
@@ -382,7 +395,7 @@ export class RightDrawer {
         const cur = this.app.config.lobbyScene;
         body.innerHTML = `
             <div class="pa-sec-head">${this._badgeHtml('perception', '联邦 6 大动态地标')}</div>
-            <div class="pa-radar-box" style="background-image:url('${base}/assets/map/worldmap.png')">
+            <div class="pa-radar-box" style="--map-bg:url('${base}/assets/map/worldmap.png')">
                 <div class="pa-radar-sweep"></div>
                 ${MAP_MARKERS.map((m) => `
                     <button type="button" class="pa-map-pin ${cur === m.id ? 'is-on' : ''}" data-sc="${m.id}" style="left:${m.x}%;top:${m.y}%">
@@ -572,7 +585,16 @@ export class RightDrawer {
             this.app.saveConfig();
             if (e.target.checked) await this.app.cockpit?.requestGyroPermission();
         });
-        body.querySelector('#pa-tg-sfx')?.addEventListener('change', (e) => { this.app.config.soundEnabled = e.target.checked; this.app.saveConfig(); });
+        body.querySelector('#pa-tg-sfx')?.addEventListener('change', (e) => {
+            this.app.config.soundEnabled = e.target.checked;
+            this.app.saveConfig();
+            if (!e.target.checked) {
+                this.app.audio.stopRadStorm();
+                this.app.audio.stopStreamScroll();
+            } else if (this.app.config.lobbyScene === 'glowing-sea' && !this.app.isNativeMode) {
+                this.app.audio.startRadStorm();
+            }
+        });
         body.querySelector('#pa-tg-haptic')?.addEventListener('change', (e) => { this.app.config.hapticEnabled = e.target.checked; this.app.saveConfig(); });
         body.querySelector('#pa-tg-boot')?.addEventListener('change', (e) => { this.app.config.bootAnimEnabled = e.target.checked; this.app.saveConfig(); });
 

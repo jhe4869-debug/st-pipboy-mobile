@@ -433,7 +433,7 @@ export class SillyTavernBridge {
             api:     { title: 'ROBCO // API 通讯链路', selectors: ['#rm_api_block'] },
             preset:  { title: 'ROBCO // 预设与提示词', selectors: ['#left-nav-panel'] },
             world:   { title: 'ROBCO // 联邦世界书',   selectors: ['#WorldInfo'] },
-            persona: { title: 'ROBCO // 居民人设',     selectors: ['#persona-management-block', '#PersonaManagement'] },
+            persona: { title: 'ROBCO // 居民人设',     selectors: ['#PersonaManagement', '#persona-management-block'] },
             ext:     { title: 'ROBCO // 扩展与脚本',   selectors: ['#rm_extensions_block'] },
             chars:   { title: 'ROBCO // 角色与存档',   selectors: ['#right-nav-panel'] },
             format:  { title: 'ROBCO // 高级格式化',   selectors: ['#AdvancedFormatting'] },
@@ -480,15 +480,17 @@ export class SillyTavernBridge {
     }
 
     closeNativeDrawer(silent = false) {
-        if (this.mountedPanel && this.panelPlaceholder.parentNode) {
+        if (this.mountedPanel) {
             this.mountedPanel.classList.remove('pa-mounted-native-panel');
             if (this.hadClosedDrawer) {
                 this.mountedPanel.classList.remove('openDrawer');
                 this.mountedPanel.classList.add('closedDrawer');
             }
             this.mountedPanel.style.display = this.prevDisplay;
-            this.panelPlaceholder.parentNode.insertBefore(this.mountedPanel, this.panelPlaceholder);
-            this.panelPlaceholder.parentNode.removeChild(this.panelPlaceholder);
+            if (this.panelPlaceholder.parentNode) {
+                this.panelPlaceholder.parentNode.insertBefore(this.mountedPanel, this.panelPlaceholder);
+                this.panelPlaceholder.parentNode.removeChild(this.panelPlaceholder);
+            }
             this.mountedPanel = null;
             this.mountedKey = null;
             this.hadClosedDrawer = false;
@@ -579,7 +581,7 @@ export class SillyTavernBridge {
         const seen = new Set();
         if (root) {
             root.querySelectorAll('a, .option-div, [id^="option_"]').forEach((el) => {
-                if (el.tagName === 'HR' || el.style.display === 'none' || el.classList.contains('displayNone')) return;
+                if (el.tagName === 'HR' || el.hidden || el.style.display === 'none' || el.classList.contains('displayNone') || el.classList.contains('hidden')) return;
                 const label = (el.textContent || '').replace(/\s+/g, ' ').trim();
                 if (!label || seen.has(label)) return;
                 seen.add(label);
@@ -690,13 +692,18 @@ export class SillyTavernBridge {
 
         let rawList = [];
         let currentIndex = 0;
+        const charFull = char ? [
+            String(char.first_mes || char.data?.first_mes || chat[0]?.mes || ''),
+            ...(Array.isArray(char.data?.alternate_greetings) ? char.data.alternate_greetings.map((s) => String(s || '')) : [])
+        ] : [];
         if (chat.length > 0 && Array.isArray(chat[0]?.swipes) && chat[0].swipes.length > 0) {
             rawList = chat[0].swipes.map((s) => String(s || ''));
-            currentIndex = Number(chat[0].swipe_id || 0);
-        } else if (char) {
-            const first = String(char.first_mes || char.data?.first_mes || '');
-            const alts = Array.isArray(char.data?.alternate_greetings) ? char.data.alternate_greetings.map((s) => String(s || '')) : [];
-            rawList = [first, ...alts];
+            if (charFull.length > rawList.length) {
+                rawList = charFull;
+            }
+            currentIndex = Math.max(0, Math.min(Number(chat[0].swipe_id || 0), rawList.length - 1));
+        } else if (charFull.length > 0) {
+            rawList = charFull;
         } else if (chat.length > 0 && chat[0]?.mes) {
             rawList = [String(chat[0].mes)];
         }

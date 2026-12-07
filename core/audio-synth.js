@@ -28,6 +28,10 @@ export class AudioSynth {
 
     _bindMobileUnlock() {
         const unlock = () => {
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(() => {});
+                return;
+            }
             if (!this.isEnabledFn()) return;
             const ctx = this._ensureContext();
             if (ctx && ctx.state === 'suspended') {
@@ -306,6 +310,7 @@ export class AudioSynth {
     stopTravis() {
         if (this.travisAudio) {
             this.travisAudio.onended = null;
+            this.travisAudio.onerror = null;
             this.travisAudio.pause();
             this.travisAudio = null;
         }
