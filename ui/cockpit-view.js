@@ -154,7 +154,7 @@ export class CockpitView {
                 </div>
             </main>
 
-            <!-- 底部悬浮输入胶囊（无损挂载原生 #send_textarea / #qr--bar / 附件区） -->
+            <!-- 底部悬浮输入胶囊（无损挂载原生 #send_textarea / 附件区，QR 默认隐藏按需单行浮出） -->
             <footer class="pa-composer-dock" id="pa-composer-dock">
                 <div class="pa-attach-slot" id="pa-attach-slot"></div>
                 <div class="pa-qr-slot" id="pa-qr-slot"></div>
@@ -162,7 +162,6 @@ export class CockpitView {
                     <button type="button" class="pa-tool-btn" id="pa-btn-options" title="聊天选项">☰</button>
                     <button type="button" class="pa-tool-btn" id="pa-btn-wand" title="扩展魔棒">✦</button>
                     <div class="pa-ta-slot" id="pa-ta-slot"></div>
-                    <button type="button" class="pa-tool-btn pa-kb-hide-btn" id="pa-btn-kb-hide" title="收起键盘">⌄</button>
                     <button type="button" class="pa-vats-mini-btn" id="pa-btn-vats" title="V.A.T.S. 战术快捷">VATS</button>
                     <button type="button" class="pa-send-btn" id="pa-btn-send">发送</button>
                 </div>
@@ -226,9 +225,6 @@ export class CockpitView {
             this.app.audio.playDialTick(true);
             this.calibrateGyro();
         });
-        this.el.querySelector('#pa-btn-kb-hide')?.addEventListener('click', () => {
-            document.querySelector('#send_textarea')?.blur();
-        });
         this.el.querySelector('#pa-btn-options')?.addEventListener('click', (e) => {
             e.stopPropagation();
             this.toggleActionPopover('options');
@@ -290,14 +286,33 @@ export class CockpitView {
         });
     }
 
-    // ==================== 贴边「棘轮刻度滚条」：手感 + 咔嗒声 + 震动 ====================
+    // ==================== 贴边「棘轮刻度滚条」：真实驱动聊天滚动 + 进度滑块 + 咔嗒震动 ====================
     _getChatScroller() {
-        const candidates = [
+        const pool = [
             this.el.querySelector('#pa-chat-slot #chat'),
             document.querySelector('#chat'),
-            this.el.querySelector('#pa-chat-slot')
+            this.el.querySelector('#pa-chat-slot'),
+            this.el.querySelector('#pa-chat-glass')
         ].filter(Boolean);
-        return candidates.find((el) => el.scrollHeight > el.clientHeight + 2) || candidates[0] || null;
+        let best = null;
+        let bestGap = 2;
+        for (const el of pool) {
+            const gap = (el.scrollHeight || 0) - (el.clientHeight || 0);
+            if (gap > bestGap) {
+                best = el;
+                bestGap = gap;
+            }
+        }
+        return best || pool[0] || null;
+    }
+
+    _syncRulerThumb() {
+        const thumb = this.el.querySelector('#pa-scroll-ruler .pa-ruler-thumb');
+        const scroller = this._getChatScroller();
+        if (!thumb || !scroller) return;
+        const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+        const ratio = Math.max(0, Math.min(1, scroller.scrollTop / maxScroll));
+        thumb.style.top = `${(8 + ratio * 84).toFixed(1)}%`;
     }
 
     _bindScrollRuler() {
@@ -311,18 +326,18 @@ export class CockpitView {
         let lastY = 0;
         let lastTime = 0;
         let tickAccum = 0;
-        const TICK_STEP = 16; // 每移动 16px 触发一次棘轮咔嗒声 + 轻震
+        const TICK_STEP = 14;
 
         const applyDelta = (dy) => {
             const scroller = this._getChatScroller();
             if (!scroller) return;
-            const scrollDelta = dy * 4.2;
+            const scrollDelta = dy * 5.0;
             if (scroller.style.scrollBehavior !== 'auto') scroller.style.scrollBehavior = 'auto';
             scroller.scrollTop = scroller.scrollTop + scrollDelta;
             this._rulerOffset += dy;
             track.style.backgroundPositionY = `${this._rulerOffset.toFixed(1)}px`;
+            this._syncRulerThumb();
 
-            // 未激活陀螺仪时，轻微联动顶部罗盘
             if (compass && !this.gyroActive) {
                 const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
                 const ratio = (scroller.scrollTop / maxScroll) - 0.5;
@@ -367,7 +382,7 @@ export class CockpitView {
         const finishDrag = () => {
             ruler.classList.remove('is-dragging');
             if (performance.now() - lastTime > 90) this._rulerVelocity = 0;
-            let v = Math.max(-32, Math.min(32, this._rulerVelocity));
+            let v = Math.max(-36, Math.min(36, this._rulerVelocity));
             if (Math.abs(v) > 1.2) {
                 const step = () => {
                     v *= 0.90;
@@ -405,7 +420,6 @@ export class CockpitView {
         ruler.addEventListener('pointerup', onPointerEnd);
         ruler.addEventListener('pointercancel', onPointerEnd);
 
-        // 安卓触屏直接走原生 touch 事件，避免 WebView pointercancel 吞掉拖拽
         ruler.addEventListener('touchstart', (e) => {
             if (!e.touches.length) return;
             e.preventDefault();
@@ -508,82 +522,77 @@ export class CockpitView {
         this.el.querySelector('#pa-btn-wand')?.classList.remove('is-on');
     }
 
-    // ==================== QR 与酒馆助手脚本按钮自动同步与折叠开关 ====================
+    // ==================== 零冲突 QR 快捷回复（默认完全隐藏，点击左下角按需弹出单行胶囊条，绝不弹空大框） ====================
     toggleQrBar(forceState = null) {
-        this._syncQrAndFormBars(false);
-        this.qrOpen = forceState === null ? !this.qrOpen : Boolean(forceState);
-        this._qrUserCollapsed = !this.qrOpen;
-        this.el.querySelector('#pa-qr-slot')?.classList.toggle('is-open', this.qrOpen);
-        this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
+        const items = this.app.bridge.getQuickReplyItems();
+        const nextOpen = forceState === null ? !this.qrOpen : Boolean(forceState);
+        const slot = this.el.querySelector('#pa-qr-slot');
+        const gauge = this.el.querySelector('#pa-gauge-rads');
+        const tag = gauge?.querySelector('.pa-gauge-tag');
+
+        if (nextOpen && !items.length) {
+            this.qrOpen = false;
+            slot?.classList.remove('is-open');
+            gauge?.classList.remove('is-qr-on');
+            this.app.audio.playHackFail();
+            if (tag) {
+                tag.textContent = '暂无 QR';
+                clearTimeout(this._qrHintTimer);
+                this._qrHintTimer = setTimeout(() => this._syncQrAndFormBars(), 1200);
+            }
+            return;
+        }
+
+        this.qrOpen = nextOpen;
+        if (this.qrOpen) {
+            this._renderQrStrip(items);
+        }
+        slot?.classList.toggle('is-open', this.qrOpen);
+        gauge?.classList.toggle('is-qr-on', this.qrOpen);
         this.app.audio.playClick();
     }
 
-    _syncQrAndFormBars(autoOpen = true) {
-        if (this.app.isNativeMode) return;
+    _renderQrStrip(items) {
         const slot = this.el.querySelector('#pa-qr-slot');
         if (!slot) return;
-
-        // 1. 始终检查 #qr--bar（以及散落在 #sheld/#form_sheld/#send_form 下的 .qr--buttons）是否在槽内
-        const qrEl = document.querySelector('#qr--bar') || document.querySelector('.qr--bar');
-        if (qrEl && !slot.contains(qrEl) && qrEl.parentNode) {
-            if (this.qrPlaceholder.parentNode) {
-                this.qrPlaceholder.parentNode.removeChild(this.qrPlaceholder);
-            }
-            qrEl.parentNode.insertBefore(this.qrPlaceholder, qrEl);
-            slot.appendChild(qrEl);
-            this.mounted.qr = true;
-        } else if (!qrEl) {
-            this.mounted.qr = false;
-        }
-
-        // 2. 扫描 #form_sheld / #send_form 下 Quick Reply 与第三方扩展（如酒馆助手）注入的按钮栏
-        const coreIds = new Set([
-            'chat', 'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
-            'send_but', 'mes_stop', 'options', 'extensionsMenu', 'media_attachment_container',
-            'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea', 'dialogue_del_mes',
-            'qr--popoutTrigger', 'sd_gen_progress', 'show_more_messages'
-        ]);
-        const containers = [
-            document.querySelector('#form_sheld'),
-            document.querySelector('#send_form')
-        ].filter(Boolean);
-        for (const container of containers) {
-            for (const child of Array.from(container.children || [])) {
-                if (!child || child.nodeType !== 1 || coreIds.has(child.id) || slot.contains(child)) continue;
-                if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
-                const idCls = `${child.id || ''} ${child.className || ''}`;
-                const isQrNode = /qr--bar|qr--buttons/i.test(idCls);
-                if (!isQrNode && (child.hidden || child.style?.display === 'none' || child.classList?.contains('displayNone') || child.classList?.contains('hidden'))) continue;
-                const looksLikeBar = /qr|script|button|tavern|th[-_]/i.test(idCls);
-                const hasBtns = Boolean(child.querySelector?.('.qr--button, button, .menu_button, [role="button"]'));
-                if (!isQrNode && !looksLikeBar && !hasBtns) continue;
-                if (!isQrNode && !hasBtns && !/qr--buttons|script_button|th[-_]/i.test(idCls)) continue;
-                const ph = document.createComment(`pa-ext-bar-${this._extraBars.length}`);
-                child.parentNode.insertBefore(ph, child);
-                if (!isQrNode) child.classList.add('pa-ext-bar');
-                slot.appendChild(child);
-                this._extraBars.push({ el: child, placeholder: ph });
-            }
-        }
-
-        // 3. 统计有效按钮数并更新左下角计数；QR 默认保持隐藏，绝不自动弹出抢占阅读区，仅由玩家点击左下角按钮手动开关
-        const btns = slot.querySelectorAll('.qr--button, button, .menu_button, a, [role="button"]');
-        let count = 0;
-        for (const b of btns) {
-            if (b.hidden || b.style?.display === 'none' || b.classList?.contains('displayNone') || b.classList?.contains('hidden')) continue;
-            count += 1;
-        }
-        const tag = this.el.querySelector('#pa-gauge-rads .pa-gauge-tag');
-        if (tag) tag.textContent = count > 0 ? `QR(${count})` : 'QR · RAD';
-
-        if (count === 0 && this.qrOpen) {
-            this.qrOpen = false;
-        }
-        slot.classList.toggle('is-open', this.qrOpen);
-        this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
+        slot.innerHTML = `
+            <div class="pa-qr-strip">
+                <div class="pa-qr-pills">
+                    ${items.map((it, i) => `<button type="button" class="pa-qr-pill" data-qr-idx="${i}" title="${this._esc(it.title)}">${this._esc(it.label)}</button>`).join('')}
+                </div>
+                <button type="button" class="pa-qr-x" id="pa-qr-x" title="收起快捷回复">✕</button>
+            </div>
+        `;
+        slot.querySelector('#pa-qr-x')?.addEventListener('click', () => this.toggleQrBar(false));
+        slot.querySelectorAll('[data-qr-idx]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const target = items[Number(btn.dataset.qrIdx)];
+                this.app.audio.playOk();
+                this.toggleQrBar(false);
+                await this.app.bridge.triggerQuickReplyItem(target);
+            });
+        });
     }
 
-    // ==================== 软键盘弹出自适应（安卓横屏基准高度隔离，彻底杜绝竖转横锁死） ====================
+    _syncQrAndFormBars() {
+        if (this.app.isNativeMode) return;
+        const items = this.app.bridge.getQuickReplyItems();
+        const tag = this.el.querySelector('#pa-gauge-rads .pa-gauge-tag');
+        if (tag) tag.textContent = items.length > 0 ? `QR(${items.length})` : 'QR · RAD';
+
+        const slot = this.el.querySelector('#pa-qr-slot');
+        if (this.qrOpen) {
+            if (!items.length) {
+                this.qrOpen = false;
+                slot?.classList.remove('is-open');
+                this.el.querySelector('#pa-gauge-rads')?.classList.remove('is-qr-on');
+            } else {
+                this._renderQrStrip(items);
+            }
+        }
+    }
+
+    // ==================== 软键盘自适应（悬浮小键盘不改 HUD 布局，仅系统停靠键盘真正压矮视口时贴边护屏） ====================
     refreshViewport(resetBase = false) {
         if (resetBase) this._baseLandscapeH = 0;
         if (typeof this._updateViewport === 'function') this._updateViewport();
@@ -617,13 +626,14 @@ export class CockpitView {
             if (this._wasPortrait) {
                 this._wasPortrait = false;
                 this._baseLandscapeH = h;
-            } else if (!anyInputFocused && h > 240) {
+            } else if (!anyInputFocused && h > 220) {
                 this._baseLandscapeH = Math.max(this._baseLandscapeH || 0, h);
             }
             if (!this._baseLandscapeH) this._baseLandscapeH = h;
 
-            const shrunk = (this._baseLandscapeH - h > 85) || (vv ? (window.innerHeight - vv.height > 85) : false);
-            const kbOpen = Boolean((shrunk && anyInputFocused) || (taFocused && (shrunk || h < 270)));
+            // 仅当系统停靠键盘真实压矮视口超过 110px 时才进入紧缩护屏；悬浮小键盘下不触发，保留完整界面
+            const shrunk = (this._baseLandscapeH - h > 110) || (vv ? (window.innerHeight - vv.height > 110) : false);
+            const kbOpen = Boolean(shrunk && anyInputFocused);
             document.body.classList.toggle('pa-kb-open', kbOpen);
             document.body.classList.toggle('pa-ta-focused', taFocused);
             if (kbOpen) {
@@ -1191,10 +1201,9 @@ export class CockpitView {
                 ta.setAttribute('placeholder', '输入联邦通讯指令...');
             }
         }
-        this._syncQrAndFormBars(true);
-        setTimeout(() => this._syncQrAndFormBars(true), 600);
-        setTimeout(() => this._syncQrAndFormBars(true), 1800);
-        setTimeout(() => this._syncQrAndFormBars(true), 3500);
+        this._syncQrAndFormBars();
+        setTimeout(() => this._syncQrAndFormBars(), 600);
+        setTimeout(() => this._syncQrAndFormBars(), 1800);
         this._bindFormObserver();
         this._bindStreamScroll();
         this.updateWeatherHud();
@@ -1207,24 +1216,25 @@ export class CockpitView {
         if (this._formObserver) return;
         const schedule = () => {
             clearTimeout(this._qrSyncTimer);
-            this._qrSyncTimer = setTimeout(() => this._syncQrAndFormBars(true), 120);
+            this._qrSyncTimer = setTimeout(() => this._syncQrAndFormBars(), 150);
         };
         this._formObserver = new MutationObserver(schedule);
         const obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] };
-        const sheld = document.querySelector('#sheld');
         const formSheld = document.querySelector('#form_sheld') || document.querySelector('#send_form');
-        const qrSlot = this.el.querySelector('#pa-qr-slot');
-        if (sheld) this._formObserver.observe(sheld, obsOpts);
-        else if (formSheld) this._formObserver.observe(formSheld, obsOpts);
-        if (qrSlot) this._formObserver.observe(qrSlot, obsOpts);
+        if (formSheld) this._formObserver.observe(formSheld, obsOpts);
     }
 
     _bindStreamScroll() {
         if (this._chatObserver) return;
         const chat = document.querySelector('#chat');
         if (!chat) return;
+        if (!this._onChatScroll) {
+            this._onChatScroll = () => this._syncRulerThumb();
+            chat.addEventListener('scroll', this._onChatScroll, { passive: true });
+        }
         let raf = 0;
         this._chatObserver = new MutationObserver(() => {
+            this._syncRulerThumb();
             if (!this.isGenerating || raf) return;
             const scroller = this._getChatScroller();
             if (!scroller) return;
@@ -1233,9 +1243,11 @@ export class CockpitView {
             raf = requestAnimationFrame(() => {
                 raf = 0;
                 scroller.scrollTop = scroller.scrollHeight;
+                this._syncRulerThumb();
             });
         });
         this._chatObserver.observe(chat, { childList: true, subtree: true, characterData: true });
+        this._syncRulerThumb();
     }
 
     restoreNative() {
@@ -1243,15 +1255,24 @@ export class CockpitView {
         if (this.lyricTimer) { clearInterval(this.lyricTimer); this.lyricTimer = null; }
         if (this.staticTimer) { clearTimeout(this.staticTimer); this.staticTimer = null; }
         if (this._qrSyncTimer) { clearTimeout(this._qrSyncTimer); this._qrSyncTimer = null; }
+        if (this._qrHintTimer) { clearTimeout(this._qrHintTimer); this._qrHintTimer = null; }
         if (this._gyroRaf) { cancelAnimationFrame(this._gyroRaf); this._gyroRaf = 0; }
         if (this._rulerInertiaRaf) { cancelAnimationFrame(this._rulerInertiaRaf); this._rulerInertiaRaf = 0; }
         if (this._chatObserver) { this._chatObserver.disconnect(); this._chatObserver = null; }
         if (this._formObserver) { this._formObserver.disconnect(); this._formObserver = null; }
+        if (this._onChatScroll) {
+            document.querySelector('#chat')?.removeEventListener('scroll', this._onChatScroll);
+            this._onChatScroll = null;
+        }
         this.app.audio.setRadioTimeUpdateHandler(null);
         this.qrOpen = false;
         this._qrUserCollapsed = false;
         this.closeActionPopover();
-        this.el.querySelector('#pa-qr-slot')?.classList.remove('is-open');
+        const qrSlot = this.el.querySelector('#pa-qr-slot');
+        if (qrSlot) {
+            qrSlot.classList.remove('is-open');
+            qrSlot.innerHTML = '';
+        }
         this.el.querySelector('#pa-gauge-rads')?.classList.remove('is-qr-on');
         this.app.bridge.closeAllFloatingMenus();
         this.closeVats(true);
@@ -1264,17 +1285,9 @@ export class CockpitView {
                 this._origPlaceholder = null;
             }
         }
-        for (const item of this._extraBars.splice(0)) {
-            item.el.classList.remove('pa-ext-bar');
-            if (item.placeholder.parentNode) {
-                item.placeholder.parentNode.insertBefore(item.el, item.placeholder);
-                item.placeholder.parentNode.removeChild(item.placeholder);
-            }
-        }
         this._restoreOne('#send_textarea', this.taPlaceholder, 'ta');
         this._restoreOne('#dialogue_del_mes', this.delMesPlaceholder, 'delMes');
         this._restoreOne('#media_attachment_container', this.attachPlaceholder, 'attach');
-        this._restoreOne('#qr--bar', this.qrPlaceholder, 'qr');
         this._restoreOne('#chat', this.chatPlaceholder, 'chat');
     }
 

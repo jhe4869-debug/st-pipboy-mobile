@@ -647,6 +647,94 @@ export class SillyTavernBridge {
         }
     }
 
+    // ==================== 零冲突 QR 快捷回复与扩展按钮代理读取（绝不拆离酒馆原生 #qr--bar） ====================
+    getQuickReplyItems() {
+        const items = [];
+        const seen = new Set();
+        const isHidden = (el) => {
+            if (!el) return true;
+            if (el.hidden || el.style?.display === 'none' || el.classList?.contains('displayNone') || el.classList?.contains('hidden')) return true;
+            return false;
+        };
+        const pushDomBtn = (el) => {
+            if (!el || isHidden(el)) return;
+            const label = (el.querySelector?.('.qr--button-label')?.textContent || el.textContent || el.getAttribute?.('title') || '').replace(/\s+/g, ' ').trim();
+            if (!label) return;
+            const key = `dom:${label}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            items.push({ label: label.slice(0, 26), title: el.getAttribute?.('title') || label, el });
+        };
+
+        // 1. 直接读取酒馆原生 Quick Reply 按钮（保留在原生 DOM 内，事件永不失联）
+        document.querySelectorAll('#qr--bar .qr--button, .qr--bar .qr--button, .qr--buttons .qr--button').forEach((btn) => {
+            const group = btn.closest?.('.qr--buttons');
+            if (group && isHidden(group)) return;
+            pushDomBtn(btn);
+        });
+
+        // 2. 扫描 #form_sheld / #send_form 下酒馆助手等第三方扩展注入的脚本按钮
+        const coreIds = new Set([
+            'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
+            'send_but', 'mes_stop', 'options', 'extensionsMenu', 'media_attachment_container',
+            'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea', 'dialogue_del_mes',
+            'qr--popoutTrigger', 'sd_gen_progress'
+        ]);
+        const containers = [document.querySelector('#form_sheld'), document.querySelector('#send_form')].filter(Boolean);
+        for (const container of containers) {
+            for (const child of Array.from(container.children || [])) {
+                if (!child || child.nodeType !== 1 || coreIds.has(child.id) || isHidden(child)) continue;
+                if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+                const idCls = `${child.id || ''} ${child.className || ''}`;
+                if (!/qr|script|button|tavern|th[-_]/i.test(idCls)) continue;
+                child.querySelectorAll('.qr--button, button, .menu_button, [role="button"]').forEach(pushDomBtn);
+            }
+        }
+
+        // 3. 兜底：若原生栏未渲染出 DOM，直接通过 quickReplyApi 读取已启用的全局/聊天快捷回复
+        if (!items.length) {
+            try {
+                const api = window.quickReplyApi;
+                const ctx = this.getContext();
+                const cfg = ctx?.extensionSettings?.quickReplyV2?.config;
+                const chatCfg = ctx?.chatMetadata?.quick_reply?.config;
+                const setNames = [];
+                const addSet = (n) => { if (n && !setNames.includes(n)) setNames.push(n); };
+                (cfg?.setList || []).forEach((s) => { if (s?.isVisible !== false) addSet(s?.set?.name || s?.name); });
+                (chatCfg?.setList || []).forEach((s) => { if (s?.isVisible !== false) addSet(s?.set?.name || s?.name); });
+                if (api?.listQuickReplies) {
+                    for (const setName of setNames) {
+                        const qrs = api.listQuickReplies(setName) || [];
+                        for (const qr of qrs) {
+                            const label = typeof qr === 'string' ? qr : (qr?.label || '');
+                            if (!label || qr?.isHidden) continue;
+                            const key = `api:${setName}:${label}`;
+                            if (seen.has(key)) continue;
+                            seen.add(key);
+                            items.push({ label: label.slice(0, 26), title: qr?.title || label, setName, qrLabel: label });
+                        }
+                    }
+                }
+            } catch { /* ignore */ }
+        }
+        return items;
+    }
+
+    async triggerQuickReplyItem(item) {
+        if (!item) return false;
+        try {
+            if (item.el && typeof item.el.click === 'function') {
+                item.el.click();
+                return true;
+            }
+            if (item.setName && item.qrLabel && window.quickReplyApi?.executeQuickReply) {
+                await window.quickReplyApi.executeQuickReply(item.setName, item.qrLabel);
+                return true;
+            }
+        } catch { /* ignore */ }
+        return false;
+    }
+
     closeAllFloatingMenus() {
         // 由 CockpitView 自身的 #pa-action-popover 统一管理
     }
