@@ -461,9 +461,9 @@ body.pa-use-native-bg #pa-mobile-root {
 .pa-stage-main {
     position: absolute;
     top: calc(max(4px, env(safe-area-inset-top, 0px)) + 32px);
-    bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 50px);
-    left: max(36px, calc(env(safe-area-inset-left, 0px) + 34px));
-    right: max(64px, calc(env(safe-area-inset-right, 0px) + 62px));
+    bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 44px);
+    left: max(32px, calc(env(safe-area-inset-left, 0px) + 30px));
+    right: max(60px, calc(env(safe-area-inset-right, 0px) + 58px));
     z-index: 10;
     display: flex;
     transition: opacity 0.22s ease;
@@ -800,6 +800,7 @@ body.pa-reading-glass .pa-lobby-foot {
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
+    scroll-behavior: auto !important;
     -webkit-overflow-scrolling: touch !important;
     background: transparent !important;
     border: none !important;
@@ -1021,11 +1022,11 @@ body.pa-reading-glass #pa-chat-slot .mes_text details {
 }
 .pa-qr-slot.is-open {
     display: block;
-    max-height: 118px;
+    max-height: 92px;
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    padding: 6px 8px;
+    padding: 5px 7px;
     border-radius: 10px;
     background: rgba(4, 12, 6, 0.94);
     border: 1px solid var(--pa-line-strong);
@@ -1037,11 +1038,12 @@ body.pa-reading-glass .pa-qr-slot.is-open {
     -webkit-backdrop-filter: blur(12px);
     border-color: var(--pa-line-strong);
 }
-.pa-qr-slot #qr--bar {
+.pa-qr-slot #qr--bar,
+.pa-qr-slot .qr--bar {
     display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    gap: 6px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 4px !important;
     position: static !important;
     transform: none !important;
     width: 100% !important;
@@ -1055,8 +1057,9 @@ body.pa-reading-glass .pa-qr-slot.is-open {
     border: none !important;
     opacity: 1 !important;
     visibility: visible !important;
+    pointer-events: auto !important;
 }
-.pa-qr-slot #qr--bar .qr--buttons {
+.pa-qr-slot .qr--buttons {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
@@ -1068,11 +1071,19 @@ body.pa-reading-glass .pa-qr-slot.is-open {
     margin: 0 !important;
     padding: 2px 0 !important;
     height: auto !important;
+    min-height: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
+    pointer-events: auto !important;
+}
+.pa-qr-slot .qr--buttons:empty {
+    display: none !important;
 }
 .pa-qr-slot .pa-ext-bar:not(.displayNone):not(.hidden):not([hidden]) {
-    display: block !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
     position: static !important;
     transform: none !important;
     width: 100% !important;
@@ -1080,19 +1091,24 @@ body.pa-reading-glass .pa-qr-slot.is-open {
     max-height: none !important;
     min-height: 0 !important;
     margin: 4px 0 0 !important;
-    padding: 0 !important;
+    padding: 2px 0 !important;
     overflow-x: auto !important;
     overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch !important;
     background: transparent !important;
     border: none !important;
     opacity: 1 !important;
     visibility: visible !important;
+    pointer-events: auto !important;
 }
 .pa-qr-slot .pa-ext-bar:first-child {
     margin-top: 0 !important;
 }
-.pa-qr-slot #qr--bar .qr--button,
-.pa-qr-slot #qr--bar .menu_button {
+.pa-qr-slot .qr--button,
+.pa-qr-slot #qr--bar .menu_button,
+.pa-qr-slot .pa-ext-bar button,
+.pa-qr-slot .pa-ext-bar .menu_button,
+.pa-qr-slot .pa-ext-bar [role="button"] {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1110,6 +1126,12 @@ body.pa-reading-glass .pa-qr-slot.is-open {
     box-sizing: border-box !important;
     opacity: 1 !important;
     visibility: visible !important;
+    pointer-events: auto !important;
+}
+.pa-qr-slot .qr--button .qr--button-label {
+    display: inline !important;
+    color: inherit !important;
+    white-space: nowrap !important;
 }
 
 .pa-composer-bar {
@@ -1249,11 +1271,11 @@ body.pa-reading-glass #pa-chat-slot .welcomePanel .recentChat {
 
 #send_textarea.pa-native-ta {
     width: 100% !important;
-    min-height: 32px !important;
-    max-height: 76px !important;
-    height: auto !important;
+    min-height: 30px !important;
+    max-height: 36px !important;
+    height: 32px !important;
     overflow-y: auto !important;
-    padding: 5px 7px !important;
+    padding: 4px 7px !important;
     margin: 0 !important;
     background: transparent !important;
     border: none !important;
@@ -1263,10 +1285,11 @@ body.pa-reading-glass #pa-chat-slot .welcomePanel .recentChat {
     font-size: 14px !important;
     font-weight: 500 !important;
     letter-spacing: 0.45px !important;
-    line-height: 1.4 !important;
+    line-height: 22px !important;
     text-shadow: 0 0 6px var(--pa-glow) !important;
     resize: none !important;
     box-shadow: none !important;
+    box-sizing: border-box !important;
     user-select: text !important;
     -webkit-user-select: text !important;
 }
@@ -1283,23 +1306,26 @@ body.pa-reading-glass #pa-chat-slot .welcomePanel .recentChat {
     text-shadow: none !important;
 }
 
-/* ==================== 软键盘弹出聚焦态（横屏紧凑护屏 + 悬浮键盘兼容） ==================== */
+/* ==================== 软键盘弹出聚焦态（单行极简护屏，绝不占半屏） ==================== */
 body.pa-kb-open .pa-hud-top,
 body.pa-kb-open .pa-corner-gauge,
 body.pa-kb-open .pa-left-rail,
 body.pa-kb-open .pa-right-rail,
-body.pa-kb-open .pa-float-lyric,
-body.pa-kb-open .pa-qr-slot {
+body.pa-kb-open .pa-float-lyric {
     opacity: 0 !important;
     pointer-events: none !important;
     max-height: 0 !important;
     overflow: hidden !important;
 }
+body.pa-kb-open .pa-qr-slot,
+body.pa-ta-focused .pa-qr-slot {
+    display: none !important;
+}
 body.pa-kb-open .pa-stage-main {
     top: 2px;
     left: max(6px, env(safe-area-inset-left, 0px));
     right: max(6px, env(safe-area-inset-right, 0px));
-    bottom: 40px;
+    bottom: 38px;
 }
 body.pa-kb-open .pa-cockpit.is-lobby-home .pa-stage-main {
     bottom: 4px;
@@ -1310,19 +1336,25 @@ body.pa-kb-open .pa-composer-dock {
     bottom: 2px;
     gap: 0;
 }
-body.pa-kb-open .pa-composer-bar {
+body.pa-kb-open .pa-composer-bar,
+body.pa-ta-focused .pa-composer-bar {
     padding: 2px 5px;
 }
 body.pa-kb-open .pa-tool-btn,
 body.pa-kb-open .pa-vats-mini-btn,
-body.pa-kb-open .pa-send-btn {
+body.pa-kb-open .pa-send-btn,
+body.pa-ta-focused .pa-tool-btn,
+body.pa-ta-focused .pa-vats-mini-btn,
+body.pa-ta-focused .pa-send-btn {
     height: 28px;
 }
-body.pa-kb-open #send_textarea.pa-native-ta {
-    min-height: 26px !important;
-    max-height: 54px !important;
-    height: auto !important;
+body.pa-kb-open #send_textarea.pa-native-ta,
+body.pa-ta-focused #send_textarea.pa-native-ta {
+    min-height: 28px !important;
+    max-height: 30px !important;
+    height: 28px !important;
     padding: 3px 6px !important;
+    line-height: 22px !important;
 }
 
 /* ==================== 纯享面甲模式 ==================== */
@@ -2228,7 +2260,7 @@ body.pa-kb-open #send_textarea.pa-native-ta {
     padding: 0;
 }
 .pa-robco-sheet {
-    width: min(88vw, 640px);
+    width: min(74vw, 520px);
     max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     min-width: 0;
     height: var(--pa-vh, 100dvh);
@@ -2281,7 +2313,7 @@ body.pa-reading-glass .pa-robco-sheet {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    overflow-x: hidden !important;
+    overflow-x: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     padding: 10px 12px 28px;
@@ -2289,59 +2321,60 @@ body.pa-reading-glass .pa-robco-sheet {
 .pa-robco-body * {
     box-sizing: border-box;
 }
-/* 深度移动端自适应重排：彻底消灭酒馆原生面板（预设/世界书/扩展/API/角色）的横向溢出，无需左右滑动 */
-.pa-mounted-native-panel {
+/* 原生面板等比例缩放变瘦：保留酒馆原生布局结构，绝不粗暴重排、绝不从中间截断 */
+#pa-robco-body > .pa-mounted-native-panel,
+#pa-robco-body > #left-nav-panel,
+#pa-robco-body > #right-nav-panel,
+#pa-robco-body > #WorldInfo,
+#pa-robco-body > #rm_api_block,
+#pa-robco-body > #rm_extensions_block,
+#pa-robco-body > #PersonaManagement,
+#pa-robco-body > #persona-management-block,
+#pa-robco-body > #AdvancedFormatting,
+#pa-robco-body > #user-settings-block,
+#pa-robco-body > #Backgrounds {
     position: static !important;
     inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
     width: 100% !important;
-    max-width: 100% !important;
     min-width: 0 !important;
+    max-width: none !important;
     height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     opacity: 1 !important;
     visibility: visible !important;
     transform: none !important;
-    zoom: 1 !important;
-    overflow-x: hidden !important;
+    zoom: 0.74;
+    overflow: visible !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     color: #e3f7e3 !important;
-    font-size: 13px !important;
     padding: 0 !important;
     margin: 0 !important;
 }
-.pa-robco-body .pa-mounted-native-panel * {
-    min-width: 0 !important;
-    max-width: 100% !important;
+@media (min-width: 820px) {
+    #pa-robco-body > .pa-mounted-native-panel {
+        zoom: 0.78;
+    }
 }
-.pa-robco-body .pa-mounted-native-panel :is(.flex-container, .range-block, .world_entry_form_control, .completion_prompt_manager_header, .completion_prompt_manager_prompt, .inline-drawer-header, .title_restorable, #character_search_bar, .form_create_bottom_buttons_block, .extension_block) {
-    flex-wrap: wrap !important;
-    row-gap: 6px;
+@media (max-width: 660px) {
+    #pa-robco-body > .pa-mounted-native-panel {
+        zoom: 0.66;
+    }
 }
-.pa-robco-body .pa-mounted-native-panel :is(select, .select2-container, textarea, input[type="text"], input[type="search"], input[type="url"], input[type="password"], input[type="email"]) {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
+#pa-robco-body > .pa-mounted-native-panel :is(pre, code) {
+    white-space: pre-wrap;
+    word-break: break-word;
 }
-.pa-robco-body .pa-mounted-native-panel :is(.completion_prompt_manager_prompt_name, .world_entry_form_control, .inline-drawer-header, label, h1, h2, h3, h4, p, span, .menu_button, button) {
-    white-space: normal !important;
-    word-break: break-word !important;
-    overflow-wrap: anywhere !important;
-}
-.pa-robco-body .pa-mounted-native-panel table {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
-}
-.pa-robco-body .pa-mounted-native-panel :is(pre, code) {
-    max-width: 100% !important;
-    white-space: pre-wrap !important;
-    word-break: break-word !important;
-}
-.pa-robco-body .pa-mounted-native-panel :is(img, video, iframe, canvas) {
-    max-width: 100% !important;
+#pa-robco-body > .pa-mounted-native-panel :is(img, video, iframe, canvas) {
+    max-width: 100%;
     height: auto;
 }
 

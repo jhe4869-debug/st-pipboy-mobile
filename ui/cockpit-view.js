@@ -292,7 +292,12 @@ export class CockpitView {
 
     // ==================== 贴边「棘轮刻度滚条」：手感 + 咔嗒声 + 震动 ====================
     _getChatScroller() {
-        return this.el.querySelector('#pa-chat-slot #chat') || this.el.querySelector('#pa-chat-slot');
+        const candidates = [
+            this.el.querySelector('#pa-chat-slot #chat'),
+            document.querySelector('#chat'),
+            this.el.querySelector('#pa-chat-slot')
+        ].filter(Boolean);
+        return candidates.find((el) => el.scrollHeight > el.clientHeight + 2) || candidates[0] || null;
     }
 
     _bindScrollRuler() {
@@ -302,6 +307,7 @@ export class CockpitView {
         if (!ruler || !track) return;
 
         let activePid = null;
+        let touchDragging = false;
         let lastY = 0;
         let lastTime = 0;
         let tickAccum = 0;
@@ -310,8 +316,9 @@ export class CockpitView {
         const applyDelta = (dy) => {
             const scroller = this._getChatScroller();
             if (!scroller) return;
-            const scrollDelta = dy * 2.8;
-            scroller.scrollTop += scrollDelta;
+            const scrollDelta = dy * 4.2;
+            if (scroller.style.scrollBehavior !== 'auto') scroller.style.scrollBehavior = 'auto';
+            scroller.scrollTop = scroller.scrollTop + scrollDelta;
             this._rulerOffset += dy;
             track.style.backgroundPositionY = `${this._rulerOffset.toFixed(1)}px`;
 
@@ -336,38 +343,31 @@ export class CockpitView {
             }
         };
 
-        ruler.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+        const startDrag = (clientY) => {
             stopInertia();
-            activePid = e.pointerId;
-            lastY = e.clientY;
+            lastY = clientY;
             lastTime = performance.now();
             this._rulerVelocity = 0;
             tickAccum = 0;
             ruler.classList.add('is-dragging');
-            try { ruler.setPointerCapture(e.pointerId); } catch { /* ignore */ }
             this.app.audio.playDialTick(true);
-        });
+        };
 
-        ruler.addEventListener('pointermove', (e) => {
-            if (activePid !== e.pointerId) return;
-            e.preventDefault();
+        const moveDrag = (clientY) => {
             const now = performance.now();
-            const dy = e.clientY - lastY;
+            const dy = clientY - lastY;
+            if (Math.abs(dy) < 0.2) return;
             const dt = Math.max(8, now - lastTime);
-            lastY = e.clientY;
+            lastY = clientY;
             lastTime = now;
             this._rulerVelocity = (dy / dt) * 16;
             applyDelta(dy);
-        }, { passive: false });
+        };
 
-        const onEnd = (e) => {
-            if (activePid !== e.pointerId) return;
-            activePid = null;
+        const finishDrag = () => {
             ruler.classList.remove('is-dragging');
             if (performance.now() - lastTime > 90) this._rulerVelocity = 0;
-            let v = Math.max(-28, Math.min(28, this._rulerVelocity));
+            let v = Math.max(-32, Math.min(32, this._rulerVelocity));
             if (Math.abs(v) > 1.2) {
                 const step = () => {
                     v *= 0.90;
@@ -382,8 +382,52 @@ export class CockpitView {
             }
         };
 
-        ruler.addEventListener('pointerup', onEnd);
-        ruler.addEventListener('pointercancel', onEnd);
+        ruler.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'touch') return;
+            e.preventDefault();
+            e.stopPropagation();
+            activePid = e.pointerId;
+            startDrag(e.clientY);
+            try { ruler.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        });
+
+        ruler.addEventListener('pointermove', (e) => {
+            if (activePid !== e.pointerId) return;
+            e.preventDefault();
+            moveDrag(e.clientY);
+        }, { passive: false });
+
+        const onPointerEnd = (e) => {
+            if (activePid !== e.pointerId) return;
+            activePid = null;
+            finishDrag();
+        };
+        ruler.addEventListener('pointerup', onPointerEnd);
+        ruler.addEventListener('pointercancel', onPointerEnd);
+
+        // 安卓触屏直接走原生 touch 事件，避免 WebView pointercancel 吞掉拖拽
+        ruler.addEventListener('touchstart', (e) => {
+            if (!e.touches.length) return;
+            e.preventDefault();
+            e.stopPropagation();
+            touchDragging = true;
+            startDrag(e.touches[0].clientY);
+        }, { passive: false });
+
+        ruler.addEventListener('touchmove', (e) => {
+            if (!touchDragging || !e.touches.length) return;
+            e.preventDefault();
+            e.stopPropagation();
+            moveDrag(e.touches[0].clientY);
+        }, { passive: false });
+
+        const onTouchEnd = () => {
+            if (!touchDragging) return;
+            touchDragging = false;
+            finishDrag();
+        };
+        ruler.addEventListener('touchend', onTouchEnd, { passive: true });
+        ruler.addEventListener('touchcancel', onTouchEnd, { passive: true });
     }
 
     // ==================== 左右边缘向内滑动呼出副屏（避让安卓 0~20px 系统侧滑返回区） ====================
@@ -474,13 +518,13 @@ export class CockpitView {
         this.app.audio.playClick();
     }
 
-    _syncQrAndFormBars(autoOpen = true) { 
+    _syncQrAndFormBars(autoOpen = true) {
         if (this.app.isNativeMode) return;
         const slot = this.el.querySelector('#pa-qr-slot');
         if (!slot) return;
 
-        // 1. 始终检查 #qr--bar 是否在槽内（防止 Quick Reply 或酒馆助手重建节点后失联）
-        const qrEl = document.querySelector('#qr--bar');
+        // 1. 始终检查 #qr--bar（以及散落在 #sheld/#form_sheld/#send_form 下的 .qr--buttons）是否在槽内
+        const qrEl = document.querySelector('#qr--bar') || document.querySelector('.qr--bar');
         if (qrEl && !slot.contains(qrEl) && qrEl.parentNode) {
             if (this.qrPlaceholder.parentNode) {
                 this.qrPlaceholder.parentNode.removeChild(this.qrPlaceholder);
@@ -492,34 +536,38 @@ export class CockpitView {
             this.mounted.qr = false;
         }
 
-        // 2. 扫描 #form_sheld / #send_form 下第三方扩展（如酒馆助手）直接注入的可见按钮栏
+        // 2. 扫描 #form_sheld / #send_form 下 Quick Reply 与第三方扩展（如酒馆助手）注入的按钮栏
         const coreIds = new Set([
-            'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
+            'chat', 'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
             'send_but', 'mes_stop', 'options', 'extensionsMenu', 'media_attachment_container',
             'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea', 'dialogue_del_mes',
-            'qr--popoutTrigger', 'sd_gen_progress'
+            'qr--popoutTrigger', 'sd_gen_progress', 'show_more_messages'
         ]);
-        const containers = [document.querySelector('#form_sheld'), document.querySelector('#send_form')].filter(Boolean);
+        const containers = [
+            document.querySelector('#form_sheld'),
+            document.querySelector('#send_form')
+        ].filter(Boolean);
         for (const container of containers) {
             for (const child of Array.from(container.children || [])) {
                 if (!child || child.nodeType !== 1 || coreIds.has(child.id) || slot.contains(child)) continue;
                 if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
-                if (child.hidden || child.style?.display === 'none' || child.classList?.contains('displayNone') || child.classList?.contains('hidden')) continue;
                 const idCls = `${child.id || ''} ${child.className || ''}`;
+                const isQrNode = /qr--bar|qr--buttons/i.test(idCls);
+                if (!isQrNode && (child.hidden || child.style?.display === 'none' || child.classList?.contains('displayNone') || child.classList?.contains('hidden'))) continue;
                 const looksLikeBar = /qr|script|button|tavern|th[-_]/i.test(idCls);
                 const hasBtns = Boolean(child.querySelector?.('.qr--button, button, .menu_button, [role="button"]'));
-                if (!looksLikeBar && !hasBtns) continue;
-                if (!hasBtns && !/qr--buttons|script_button|th[-_]/i.test(idCls)) continue;
+                if (!isQrNode && !looksLikeBar && !hasBtns) continue;
+                if (!isQrNode && !hasBtns && !/qr--buttons|script_button|th[-_]/i.test(idCls)) continue;
                 const ph = document.createComment(`pa-ext-bar-${this._extraBars.length}`);
                 child.parentNode.insertBefore(ph, child);
-                child.classList.add('pa-ext-bar');
+                if (!isQrNode) child.classList.add('pa-ext-bar');
                 slot.appendChild(child);
                 this._extraBars.push({ el: child, placeholder: ph });
             }
         }
 
-        // 3. 统计可见有效按钮数，自动展开并更新左下角 QR 计数
-        const btns = slot.querySelectorAll('.qr--button, button, .menu_button, a');
+        // 3. 统计有效按钮数并更新左下角计数；QR 默认保持隐藏，绝不自动弹出抢占阅读区，仅由玩家点击左下角按钮手动开关
+        const btns = slot.querySelectorAll('.qr--button, button, .menu_button, a, [role="button"]');
         let count = 0;
         for (const b of btns) {
             if (b.hidden || b.style?.display === 'none' || b.classList?.contains('displayNone') || b.classList?.contains('hidden')) continue;
@@ -528,15 +576,11 @@ export class CockpitView {
         const tag = this.el.querySelector('#pa-gauge-rads .pa-gauge-tag');
         if (tag) tag.textContent = count > 0 ? `QR(${count})` : 'QR · RAD';
 
-        if (autoOpen) {
-            if (count > 0 && !this._qrUserCollapsed) {
-                this.qrOpen = true;
-            } else if (count === 0) {
-                this.qrOpen = false;
-            }
-            slot.classList.toggle('is-open', this.qrOpen);
-            this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
+        if (count === 0 && this.qrOpen) {
+            this.qrOpen = false;
         }
+        slot.classList.toggle('is-open', this.qrOpen);
+        this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
     }
 
     // ==================== 软键盘弹出自适应（安卓横屏基准高度隔离，彻底杜绝竖转横锁死） ====================
@@ -602,16 +646,23 @@ export class CockpitView {
             const tag = e.target?.tagName;
             if (e.target?.id === 'send_textarea') {
                 this.closeActionPopover();
+                e.target.rows = 1;
                 update();
+                setTimeout(update, 120);
+                setTimeout(update, 320);
                 const scroller = this._getChatScroller();
                 if (scroller) requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
             } else if (tag === 'INPUT' || tag === 'TEXTAREA') {
                 update();
+                setTimeout(update, 160);
             }
         });
         document.addEventListener('focusout', (e) => {
             const tag = e.target?.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA') setTimeout(update, 120);
+            if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                setTimeout(update, 120);
+                setTimeout(update, 320);
+            }
         });
         update();
     }
@@ -1133,6 +1184,7 @@ export class CockpitView {
             const ta = document.querySelector('#send_textarea');
             if (ta) {
                 ta.classList.add('pa-native-ta');
+                ta.rows = 1;
                 if (this._origPlaceholder === null) {
                     this._origPlaceholder = ta.getAttribute('placeholder') ?? '';
                 }
@@ -1140,8 +1192,9 @@ export class CockpitView {
             }
         }
         this._syncQrAndFormBars(true);
-        setTimeout(() => this._syncQrAndFormBars(true), 1200);
-        setTimeout(() => this._syncQrAndFormBars(true), 3000);
+        setTimeout(() => this._syncQrAndFormBars(true), 600);
+        setTimeout(() => this._syncQrAndFormBars(true), 1800);
+        setTimeout(() => this._syncQrAndFormBars(true), 3500);
         this._bindFormObserver();
         this._bindStreamScroll();
         this.updateWeatherHud();
@@ -1157,10 +1210,13 @@ export class CockpitView {
             this._qrSyncTimer = setTimeout(() => this._syncQrAndFormBars(true), 120);
         };
         this._formObserver = new MutationObserver(schedule);
+        const obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] };
+        const sheld = document.querySelector('#sheld');
         const formSheld = document.querySelector('#form_sheld') || document.querySelector('#send_form');
         const qrSlot = this.el.querySelector('#pa-qr-slot');
-        if (formSheld) this._formObserver.observe(formSheld, { childList: true, subtree: true });
-        if (qrSlot) this._formObserver.observe(qrSlot, { childList: true, subtree: true });
+        if (sheld) this._formObserver.observe(sheld, obsOpts);
+        else if (formSheld) this._formObserver.observe(formSheld, obsOpts);
+        if (qrSlot) this._formObserver.observe(qrSlot, obsOpts);
     }
 
     _bindStreamScroll() {

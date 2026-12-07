@@ -474,6 +474,9 @@ export class SillyTavernBridge {
         }
         this.mountedPanel = panelEl;
         this.mountedKey = key;
+        modal.dataset.panelKey = key;
+        bodyEl.scrollTop = 0;
+        bodyEl.scrollLeft = 0;
 
         modal.classList.remove('pa-hidden');
         requestAnimationFrame(() => modal.classList.add('is-open'));
