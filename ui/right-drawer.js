@@ -580,10 +580,10 @@ export class RightDrawer {
             this.app.saveConfig();
             if (e.target.checked) this.app.enterFullscreenLandscape();
         });
-        body.querySelector('#pa-tg-gyro')?.addEventListener('change', async (e) => {
+        body.querySelector('#pa-tg-gyro')?.addEventListener('change', (e) => {
             this.app.config.gyroCompass = e.target.checked;
             this.app.saveConfig();
-            if (e.target.checked) await this.app.cockpit?.requestGyroPermission();
+            if (e.target.checked) this.app.cockpit?.ensureGyroActive?.();
         });
         body.querySelector('#pa-tg-sfx')?.addEventListener('change', (e) => {
             this.app.config.soundEnabled = e.target.checked;

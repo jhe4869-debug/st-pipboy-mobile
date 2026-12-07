@@ -28,6 +28,7 @@ export class AudioSynth {
 
     _bindMobileUnlock() {
         const unlock = () => {
+            if (this.ctx && this.ctx.state === 'running') return;
             if (this.ctx && this.ctx.state === 'suspended') {
                 this.ctx.resume().catch(() => {});
                 return;

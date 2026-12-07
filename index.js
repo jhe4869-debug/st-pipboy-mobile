@@ -187,7 +187,7 @@ class PipBoyMobileApp {
             if (screen.orientation?.lock) {
                 await screen.orientation.lock('landscape').catch(() => {});
             }
-        } catch { /* iOS Safari 等受限时静默忽略 */ }
+        } catch { /* 安卓 WebView 受限时静默忽略 */ }
     }
 
     async exitFullscreenAndUnlock() {
@@ -213,8 +213,8 @@ class PipBoyMobileApp {
             if (this.config.autoFullscreen !== false && !document.fullscreenElement) {
                 this.enterFullscreenLandscape();
             }
-            if (this.config.gyroCompass !== false && !this.cockpit?.gyroActive) {
-                this.cockpit?.requestGyroPermission();
+            if (this.config.gyroCompass !== false) {
+                this.cockpit?.ensureGyroActive?.();
             }
         };
         window.addEventListener('touchend', trigger, { passive: true, capture: true });

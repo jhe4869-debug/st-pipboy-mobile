@@ -22,13 +22,19 @@ export class CockpitView {
         this.isWorldlineOpen = false;
         this.pureView = false;
         this.qrOpen = false;
+        this._qrUserCollapsed = false;
         this._chatObserver = null;
+        this._formObserver = null;
+        this._qrSyncTimer = null;
+        this._extraBars = [];
 
         this.chatPlaceholder = document.createComment('pa-chat-home');
         this.qrPlaceholder = document.createComment('pa-qr-home');
         this.taPlaceholder = document.createComment('pa-ta-home');
         this.attachPlaceholder = document.createComment('pa-attach-home');
-        this.mounted = { chat: false, qr: false, ta: false, attach: false };
+        this.delMesPlaceholder = document.createComment('pa-delmes-home');
+        this.mounted = { chat: false, qr: false, ta: false, attach: false, delMes: false };
+        this._origPlaceholder = null;
 
         this.miniIdx = 0;
         this.miniTimer = null;
@@ -37,13 +43,17 @@ export class CockpitView {
         this.lastLyric = '';
         this.lastTrackUrl = '';
 
-        // 陀螺仪 360° 罗盘状态
+        // 陀螺仪 360° 罗盘状态（专注安卓端）
         this.gyroEnabled = true;
         this.gyroActive = false;
         this._gyroBound = false;
+        this._gyroSource = null; // 'abs' | 'rel' | 'motion'
+        this._gyroZeroOffset = 0;
+        this._gyroRawHeading = 0;
         this._gyroHeading = 0;
         this._gyroTarget = 0;
         this._gyroRaf = 0;
+        this._gyroLastMotionTs = 0;
 
         // 棘轮滚条状态
         this._rulerOffset = 0;
@@ -76,10 +86,10 @@ export class CockpitView {
                     <strong id="pa-char-name">联邦通讯终端</strong>
                     <span class="pa-msg-count" id="pa-msg-count">0 条</span>
                 </div>
-                <button type="button" class="pa-compass-wrap" id="pa-compass-wrap" title="点击开启/校准陀螺仪罗盘">
+                <button type="button" class="pa-compass-wrap" id="pa-compass-wrap" title="点击校准陀螺仪罗盘">
                     <span class="pa-compass-caret">▼</span>
                     <div class="pa-compass-track" id="pa-compass-track">
-                        <span>N</span><span>·</span><span>NE</span><span>·</span><strong>E</strong><span>·</span><span>SE</span><span>·</span><span>S</span><span>·</span><span>SW</span><span>·</span><strong>W</strong><span>·</span><span>NW</span><span>·</span><strong>N</strong><span>·</span><span>NE</span><span>·</span><strong>E</strong><span>·</span><span>SE</span><span>·</span><span>S</span><span>·</span><span>SW</span><span>·</span><strong>W</strong><span>·</span><span>NW</span>
+                        <span>S</span><span>·</span><span>SW</span><span>·</span><strong>W</strong><span>·</span><span>NW</span><span>·</span><strong>N</strong><span>·</span><span>NE</span><span>·</span><strong>E</strong><span>·</span><span>SE</span><span>·</span><span>S</span><span>·</span><span>SW</span><span>·</span><strong>W</strong><span>·</span><span>NW</span><span>·</span><strong>N</strong><span>·</span><span>NE</span><span>·</span><strong>E</strong><span>·</span><span>SE</span><span>·</span><span>S</span><span>·</span><span>SW</span><span>·</span><strong>W</strong><span>·</span><span>NW</span><span>·</span><strong>N</strong><span>·</span><span>NE</span><span>·</span><strong>E</strong><span>·</span><span>SE</span><span>·</span>
                     </div>
                 </button>
                 <div class="pa-top-right-meta">
@@ -212,9 +222,9 @@ export class CockpitView {
         this.el.querySelector('#pa-gauge-rads')?.addEventListener('click', () => {
             this.toggleQrBar();
         });
-        this.el.querySelector('#pa-compass-wrap')?.addEventListener('click', async () => {
+        this.el.querySelector('#pa-compass-wrap')?.addEventListener('click', () => {
             this.app.audio.playDialTick(true);
-            await this.requestGyroPermission();
+            this.calibrateGyro();
         });
         this.el.querySelector('#pa-btn-kb-hide')?.addEventListener('click', () => {
             document.querySelector('#send_textarea')?.blur();
@@ -281,12 +291,15 @@ export class CockpitView {
     }
 
     // ==================== 贴边「棘轮刻度滚条」：手感 + 咔嗒声 + 震动 ====================
+    _getChatScroller() {
+        return this.el.querySelector('#pa-chat-slot #chat') || this.el.querySelector('#pa-chat-slot');
+    }
+
     _bindScrollRuler() {
         const ruler = this.el.querySelector('#pa-scroll-ruler');
         const track = this.el.querySelector('#pa-ruler-track');
-        const chatSlot = this.el.querySelector('#pa-chat-slot');
         const compass = this.el.querySelector('#pa-compass-track');
-        if (!ruler || !track || !chatSlot) return;
+        if (!ruler || !track) return;
 
         let activePid = null;
         let lastY = 0;
@@ -295,15 +308,17 @@ export class CockpitView {
         const TICK_STEP = 16; // 每移动 16px 触发一次棘轮咔嗒声 + 轻震
 
         const applyDelta = (dy) => {
+            const scroller = this._getChatScroller();
+            if (!scroller) return;
             const scrollDelta = dy * 2.8;
-            chatSlot.scrollTop += scrollDelta;
+            scroller.scrollTop += scrollDelta;
             this._rulerOffset += dy;
             track.style.backgroundPositionY = `${this._rulerOffset.toFixed(1)}px`;
 
             // 未激活陀螺仪时，轻微联动顶部罗盘
             if (compass && !this.gyroActive) {
-                const maxScroll = Math.max(1, chatSlot.scrollHeight - chatSlot.clientHeight);
-                const ratio = (chatSlot.scrollTop / maxScroll) - 0.5;
+                const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+                const ratio = (scroller.scrollTop / maxScroll) - 0.5;
                 compass.style.transform = `translate3d(${(-ratio * 60).toFixed(1)}px, 0, 0)`;
             }
 
@@ -414,17 +429,18 @@ export class CockpitView {
         this.app.audio.playClick();
         this.el.querySelector('#pa-btn-options')?.classList.toggle('is-on', type === 'options');
         this.el.querySelector('#pa-btn-wand')?.classList.toggle('is-on', type === 'wand');
+        pop.classList.toggle('is-wand', type === 'wand');
 
-        const title = type === 'options' ? 'ROBCO // 聊天选项' : 'ROBCO // 扩展魔棒';
+        const title = type === 'options' ? '◈ 聊天选项' : '◈ 扩展魔棒';
         pop.innerHTML = `
             <div class="pa-pop-head"><span>${title}</span><button type="button" id="pa-pop-x">✕</button></div>
             <div class="pa-pop-list">
                 ${items.length ? items.map((it, i) => `
                     <button type="button" class="pa-pop-item" data-pidx="${i}">
-                        ${it.iconClass ? `<i class="${this._esc(it.iconClass)}"></i>` : '<span>▸</span>'}
-                        <span>${this._esc(it.label)}</span>
+                        ${it.iconClass ? `<i class="${this._esc(it.iconClass)}"></i>` : '<span class="pa-pop-dot">▸</span>'}
+                        <span class="pa-pop-txt">${this._esc(it.label)}</span>
                     </button>
-                `).join('') : '<div class="pa-empty">当前无可用菜单项</div>'}
+                `).join('') : '<div class="pa-empty">无可用项</div>'}
             </div>
         `;
         pop.classList.remove('pa-hidden');
@@ -441,20 +457,84 @@ export class CockpitView {
 
     closeActionPopover() {
         this._popoverType = null;
-        this.el.querySelector('#pa-action-popover')?.classList.add('pa-hidden');
+        const pop = this.el.querySelector('#pa-action-popover');
+        pop?.classList.add('pa-hidden');
+        pop?.classList.remove('is-wand');
         this.el.querySelector('#pa-btn-options')?.classList.remove('is-on');
         this.el.querySelector('#pa-btn-wand')?.classList.remove('is-on');
     }
 
-    // ==================== QR 快捷回复折叠开关（收纳进左下角按钮） ====================
+    // ==================== QR 与酒馆助手脚本按钮自动同步与折叠开关 ====================
     toggleQrBar(forceState = null) {
-        if (!this.mounted.qr) {
-            this._mountOne('#qr--bar', '#pa-qr-slot', this.qrPlaceholder, 'qr');
-        }
+        this._syncQrAndFormBars(false);
         this.qrOpen = forceState === null ? !this.qrOpen : Boolean(forceState);
+        this._qrUserCollapsed = !this.qrOpen;
         this.el.querySelector('#pa-qr-slot')?.classList.toggle('is-open', this.qrOpen);
         this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
         this.app.audio.playClick();
+    }
+
+    _syncQrAndFormBars(autoOpen = true) { 
+        if (this.app.isNativeMode) return;
+        const slot = this.el.querySelector('#pa-qr-slot');
+        if (!slot) return;
+
+        // 1. 始终检查 #qr--bar 是否在槽内（防止 Quick Reply 或酒馆助手重建节点后失联）
+        const qrEl = document.querySelector('#qr--bar');
+        if (qrEl && !slot.contains(qrEl) && qrEl.parentNode) {
+            if (this.qrPlaceholder.parentNode) {
+                this.qrPlaceholder.parentNode.removeChild(this.qrPlaceholder);
+            }
+            qrEl.parentNode.insertBefore(this.qrPlaceholder, qrEl);
+            slot.appendChild(qrEl);
+            this.mounted.qr = true;
+        } else if (!qrEl) {
+            this.mounted.qr = false;
+        }
+
+        // 2. 扫描 #form_sheld / #send_form 下第三方扩展（如酒馆助手）直接注入的按钮栏
+        const coreIds = new Set([
+            'send_form', 'nonQRFormItems', 'send_textarea', 'leftSendForm', 'rightSendForm',
+            'send_but', 'mes_stop', 'options', 'extensionsMenu', 'media_attachment_container',
+            'qr--bar', 'form_sheld', 'send_but_sheld', 'curEditTextarea'
+        ]);
+        const containers = [document.querySelector('#form_sheld'), document.querySelector('#send_form')].filter(Boolean);
+        for (const container of containers) {
+            for (const child of Array.from(container.children || [])) {
+                if (!child || child.nodeType !== 1 || coreIds.has(child.id) || slot.contains(child)) continue;
+                if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+                const idCls = `${child.id || ''} ${child.className || ''}`;
+                const looksLikeBar = /qr|script|button|tavern|th[-_]/i.test(idCls);
+                const hasBtns = Boolean(child.querySelector?.('.qr--button, button, .menu_button, [role="button"]'));
+                if (!looksLikeBar && !hasBtns) continue;
+                if (!hasBtns && !/qr--buttons|script_button|th[-_]/i.test(idCls)) continue;
+                const ph = document.createComment(`pa-ext-bar-${this._extraBars.length}`);
+                child.parentNode.insertBefore(ph, child);
+                child.classList.add('pa-ext-bar');
+                slot.appendChild(child);
+                this._extraBars.push({ el: child, placeholder: ph });
+            }
+        }
+
+        // 3. 统计可见有效按钮数，自动展开并更新左下角 QR 计数
+        const btns = slot.querySelectorAll('.qr--button, button, .menu_button, a');
+        let count = 0;
+        for (const b of btns) {
+            if (b.hidden || b.style?.display === 'none' || b.classList?.contains('displayNone') || b.classList?.contains('hidden')) continue;
+            count += 1;
+        }
+        const tag = this.el.querySelector('#pa-gauge-rads .pa-gauge-tag');
+        if (tag) tag.textContent = count > 0 ? `QR(${count}) · RADS` : 'QR · RADS';
+
+        if (autoOpen) {
+            if (count > 0 && !this._qrUserCollapsed) {
+                this.qrOpen = true;
+            } else if (count === 0) {
+                this.qrOpen = false;
+            }
+            slot.classList.toggle('is-open', this.qrOpen);
+            this.el.querySelector('#pa-gauge-rads')?.classList.toggle('is-qr-on', this.qrOpen);
+        }
     }
 
     // ==================== 软键盘弹出自适应（安卓横屏基准高度隔离，彻底杜绝竖转横锁死） ====================
@@ -519,9 +599,10 @@ export class CockpitView {
         document.addEventListener('focusin', (e) => {
             const tag = e.target?.tagName;
             if (e.target?.id === 'send_textarea') {
+                this.closeActionPopover();
                 update();
-                const slot = this.el.querySelector('#pa-chat-slot');
-                if (slot) requestAnimationFrame(() => { slot.scrollTop = slot.scrollHeight; });
+                const scroller = this._getChatScroller();
+                if (scroller) requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
             } else if (tag === 'INPUT' || tag === 'TEXTAREA') {
                 update();
             }
@@ -533,84 +614,127 @@ export class CockpitView {
         update();
     }
 
-    // ==================== 360° 陀螺仪体感罗盘（双传感器融合：方向 + 重力/角速度） ====================
+    // ==================== 安卓端 360° 陀螺仪体感罗盘（单源锁定 + 3D 矩阵横屏解算 + 一键归零校准） ====================
     setGyroEnabled(flag) {
         this.gyroEnabled = Boolean(flag);
         if (!this.gyroEnabled) {
             this.gyroActive = false;
             if (this._gyroRaf) { cancelAnimationFrame(this._gyroRaf); this._gyroRaf = 0; }
         } else {
+            this.ensureGyroActive();
+        }
+    }
+
+    ensureGyroActive() {
+        this._attachGyroListener();
+        if (this.gyroEnabled && this.gyroActive) {
             this._startGyroLoop();
         }
     }
 
-    async requestGyroPermission() {
-        let ok = false;
-        try {
-            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-                const res = await DeviceOrientationEvent.requestPermission();
-                if (res === 'granted') ok = true;
-            } else {
-                ok = true;
-            }
-        } catch { /* ignore */ }
-        try {
-            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-                const res2 = await DeviceMotionEvent.requestPermission();
-                if (res2 === 'granted') ok = true;
-            }
-        } catch { /* ignore */ }
-        if (ok) this._attachGyroListener();
-        return ok;
+    calibrateGyro() {
+        this.ensureGyroActive();
+        this._gyroZeroOffset = this._gyroRawHeading;
+        this._gyroTarget = 0;
+        this._startGyroLoop();
+        const wrap = this.el.querySelector('#pa-compass-wrap');
+        if (wrap) {
+            wrap.classList.remove('is-cal');
+            void wrap.offsetWidth;
+            wrap.classList.add('is-cal');
+            setTimeout(() => wrap.classList.remove('is-cal'), 420);
+        }
     }
 
     _initGyroCompass() {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
-            this._attachGyroListener();
+        this._attachGyroListener();
+    }
+
+    // 将安卓设备 Z-X'-Y'' 欧拉角转换为横屏竖握时的真实水平方位角（消除万向锁跳变）
+    _computeLandscapeHeading(alpha, beta, gamma, screenAngle) {
+        const rad = Math.PI / 180;
+        const a = alpha * rad;
+        const b = beta * rad;
+        const g = gamma * rad;
+        const cA = Math.cos(a), sA = Math.sin(a);
+        const cB = Math.cos(b), sB = Math.sin(b);
+        const cG = Math.cos(g), sG = Math.sin(g);
+
+        // 设备背面（摄像头方向 -Z）在世界坐标系下的水平投影
+        const vx = -cA * sG - sA * sB * cG;
+        const vy = -sA * sG + cA * sB * cG;
+        let heading;
+        if (vx * vx + vy * vy > 0.04) {
+            heading = Math.atan2(vx, vy) / rad;
+        } else {
+            // 机身接近完全水平平放时，平滑退回 alpha + 屏幕旋转角
+            heading = (360 - alpha + screenAngle);
         }
+        return (heading + 720) % 360;
     }
 
     _attachGyroListener() {
         if (this._gyroBound) return;
         this._gyroBound = true;
-        this._hasOrientationData = false;
+        this._gyroSource = null;
 
-        const onOrient = (e) => {
-            if (!this.gyroEnabled || document.hidden || this.app.isNativeMode) return;
-            const screenAngle = (screen.orientation?.angle ?? window.orientation ?? 0);
-            let heading = null;
-            const beta = (typeof e.beta === 'number' && !Number.isNaN(e.beta)) ? e.beta : null;
-            const gamma = (typeof e.gamma === 'number' && !Number.isNaN(e.gamma)) ? e.gamma : null;
-            const alpha = (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) ? e.alpha : null;
-
-            if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
-                heading = (e.webkitCompassHeading + screenAngle + (beta || 0) * 1.8 + 720) % 360;
-            } else if (alpha !== null || beta !== null || gamma !== null) {
-                const aPart = alpha !== null ? (360 - alpha) : 0;
-                const bPart = beta !== null ? (beta * 2.8) : 0;
-                const gPart = gamma !== null ? (gamma * 0.8) : 0;
-                heading = (aPart + screenAngle + bPart + gPart + 1080) % 360;
-            }
-            if (heading !== null) {
-                this._hasOrientationData = true;
+        const feedHeading = (rawDeg) => {
+            this._gyroRawHeading = rawDeg;
+            const calibrated = (rawDeg - this._gyroZeroOffset + 720) % 360;
+            // 死区抑制，消除手指微抖
+            const delta = Math.abs(((calibrated - this._gyroTarget + 540) % 360) - 180);
+            if (!this.gyroActive || delta >= 0.35) {
                 this.gyroActive = true;
-                this._gyroTarget = heading;
+                this._gyroTarget = calibrated;
                 this._startGyroLoop();
             }
         };
 
-        window.addEventListener('deviceorientationabsolute', onOrient, { passive: true });
-        window.addEventListener('deviceorientation', onOrient, { passive: true });
+        const handleOrient = (e, isAbsolute) => {
+            if (!this.gyroEnabled || document.hidden || this.app.isNativeMode) return;
+            const alpha = (typeof e.alpha === 'number' && Number.isFinite(e.alpha)) ? e.alpha : null;
+            const beta = (typeof e.beta === 'number' && Number.isFinite(e.beta)) ? e.beta : null;
+            const gamma = (typeof e.gamma === 'number' && Number.isFinite(e.gamma)) ? e.gamma : null;
+            if (alpha === null && beta === null && gamma === null) return;
 
+            // 安卓 Chrome 会同时触发 deviceorientationabsolute 与 deviceorientation，必须严格单源锁定防互相打架
+            if (isAbsolute && alpha !== null) {
+                this._gyroSource = 'abs';
+            } else if (!isAbsolute && this._gyroSource === 'abs') {
+                return;
+            } else if (!this._gyroSource || this._gyroSource === 'motion') {
+                this._gyroSource = 'rel';
+            }
+
+            const screenAngle = Number(screen.orientation?.angle ?? 90) || 0;
+            const raw = (alpha !== null && beta !== null && gamma !== null)
+                ? this._computeLandscapeHeading(alpha, beta, gamma, screenAngle)
+                : (alpha !== null ? (360 - alpha + screenAngle + 720) % 360 : (((beta || 0) * (screenAngle === 270 ? -2.2 : 2.2) + 720) % 360));
+            feedHeading(raw);
+        };
+
+        window.addEventListener('deviceorientationabsolute', (e) => handleOrient(e, true), { passive: true });
+        window.addEventListener('deviceorientation', (e) => handleOrient(e, false), { passive: true });
+
+        // 无磁力计/方向传感器时，用陀螺仪角速度积分兜底
         window.addEventListener('devicemotion', (e) => {
-            if (!this.gyroEnabled || this._hasOrientationData || document.hidden || this.app.isNativeMode) return;
-            const g = e.accelerationIncludingGravity;
+            if (!this.gyroEnabled || document.hidden || this.app.isNativeMode) return;
+            if (this._gyroSource === 'abs' || this._gyroSource === 'rel') return;
+            const now = performance.now();
+            const dt = this._gyroLastMotionTs ? Math.min(0.1, (now - this._gyroLastMotionTs) / 1000) : 0;
+            this._gyroLastMotionTs = now;
             const r = e.rotationRate;
-            if (g && (typeof g.y === 'number' || typeof g.x === 'number')) {
-                const tiltDeg = ((g.y || 0) * 18) + ((r?.alpha || 0) * 0.4);
-                this.gyroActive = true;
-                this._gyroTarget = (tiltDeg + 720) % 360;
-                this._startGyroLoop();
+            const g = e.accelerationIncludingGravity;
+            const screenAngle = Number(screen.orientation?.angle ?? 90) || 0;
+            if (r && typeof r.beta === 'number' && Number.isFinite(r.beta) && Math.abs(r.beta) > 0.6 && dt > 0) {
+                this._gyroSource = 'motion';
+                const sign = screenAngle === 270 ? -1 : 1;
+                const next = (this._gyroRawHeading + r.beta * dt * sign * 1.4 + 720) % 360;
+                feedHeading(next);
+            } else if (!this._gyroSource && g && typeof g.y === 'number' && Number.isFinite(g.y)) {
+                this._gyroSource = 'motion';
+                const sign = screenAngle === 270 ? -1 : 1;
+                feedHeading((g.y * 16 * sign + 720) % 360);
             }
         }, { passive: true });
     }
@@ -624,15 +748,17 @@ export class CockpitView {
                 this._gyroRaf = 0;
                 return;
             }
-            let diff = ((this._gyroTarget - this._gyroHeading + 540) % 360) - 180;
+            const diff = ((this._gyroTarget - this._gyroHeading + 540) % 360) - 180;
             if (Math.abs(diff) < 0.08) {
                 this._gyroHeading = this._gyroTarget;
                 this._gyroRaf = 0;
                 return;
             }
-            this._gyroHeading = (this._gyroHeading + diff * 0.18 + 360) % 360;
-            const pxPerCycle = Math.max(180, compass.scrollWidth * 0.5);
-            const offset = ((this._gyroHeading / 360) * pxPerCycle) - (pxPerCycle * 0.5);
+            this._gyroHeading = (this._gyroHeading + diff * 0.20 + 360) % 360;
+            // 3 组完整对称周期：0° 精准对准中间 N，跨越 ±180° 无缝零跳变且两端永不露白
+            const pxPerCycle = Math.max(120, compass.scrollWidth / 3);
+            const signed = ((this._gyroHeading + 180) % 360) - 180;
+            const offset = (signed / 360) * pxPerCycle;
             compass.style.transform = `translate3d(${(-offset).toFixed(1)}px, 0, 0)`;
             this._gyroRaf = requestAnimationFrame(step);
         };
@@ -682,12 +808,13 @@ export class CockpitView {
         if (radArc) radArc.setAttribute('stroke-dashoffset', String(Math.round(82 * (1 - rad.ratio))));
 
         this.renderVaultLobby(info);
+        this._syncQrAndFormBars(true);
 
-        const slot = this.el.querySelector('#pa-chat-slot');
-        if (slot && info.hasActiveChat) {
-            const nearBottom = (slot.scrollHeight - slot.scrollTop - slot.clientHeight) < 160;
+        const scroller = this._getChatScroller();
+        if (scroller && info.hasActiveChat) {
+            const nearBottom = (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 160;
             if (forceScroll || nearBottom) {
-                requestAnimationFrame(() => { slot.scrollTop = slot.scrollHeight; });
+                requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
             }
         }
     }
@@ -998,12 +1125,22 @@ export class CockpitView {
     // ==================== 无损挂载 / 归还酒馆原生 DOM ====================
     mountNative() {
         this._mountOne('#chat', '#pa-chat-slot', this.chatPlaceholder, 'chat');
-        this._mountOne('#qr--bar', '#pa-qr-slot', this.qrPlaceholder, 'qr');
         this._mountOne('#media_attachment_container', '#pa-attach-slot', this.attachPlaceholder, 'attach');
+        this._mountOne('#dialogue_del_mes', '#pa-attach-slot', this.delMesPlaceholder, 'delMes');
         if (this._mountOne('#send_textarea', '#pa-ta-slot', this.taPlaceholder, 'ta')) {
-            document.querySelector('#send_textarea')?.classList.add('pa-native-ta');
+            const ta = document.querySelector('#send_textarea');
+            if (ta) {
+                ta.classList.add('pa-native-ta');
+                if (this._origPlaceholder === null) {
+                    this._origPlaceholder = ta.getAttribute('placeholder') ?? '';
+                }
+                ta.setAttribute('placeholder', '输入联邦通讯指令...');
+            }
         }
-        setTimeout(() => { if (!this.mounted.qr && !this.app.isNativeMode) this._mountOne('#qr--bar', '#pa-qr-slot', this.qrPlaceholder, 'qr'); }, 1500);
+        this._syncQrAndFormBars(true);
+        setTimeout(() => this._syncQrAndFormBars(true), 1200);
+        setTimeout(() => this._syncQrAndFormBars(true), 3000);
+        this._bindFormObserver();
         this._bindStreamScroll();
         this.updateWeatherHud();
         this.syncHud(true);
@@ -1011,19 +1148,33 @@ export class CockpitView {
         this._startLyricLoop();
     }
 
+    _bindFormObserver() {
+        if (this._formObserver) return;
+        const schedule = () => {
+            clearTimeout(this._qrSyncTimer);
+            this._qrSyncTimer = setTimeout(() => this._syncQrAndFormBars(true), 120);
+        };
+        this._formObserver = new MutationObserver(schedule);
+        const formSheld = document.querySelector('#form_sheld') || document.querySelector('#send_form');
+        const qrSlot = this.el.querySelector('#pa-qr-slot');
+        if (formSheld) this._formObserver.observe(formSheld, { childList: true, subtree: true });
+        if (qrSlot) this._formObserver.observe(qrSlot, { childList: true, subtree: true });
+    }
+
     _bindStreamScroll() {
         if (this._chatObserver) return;
         const chat = document.querySelector('#chat');
-        const slot = this.el.querySelector('#pa-chat-slot');
-        if (!chat || !slot) return;
+        if (!chat) return;
         let raf = 0;
         this._chatObserver = new MutationObserver(() => {
             if (!this.isGenerating || raf) return;
-            const nearBottom = (slot.scrollHeight - slot.scrollTop - slot.clientHeight) < 180;
+            const scroller = this._getChatScroller();
+            if (!scroller) return;
+            const nearBottom = (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 180;
             if (!nearBottom) return;
             raf = requestAnimationFrame(() => {
                 raf = 0;
-                slot.scrollTop = slot.scrollHeight;
+                scroller.scrollTop = scroller.scrollHeight;
             });
         });
         this._chatObserver.observe(chat, { childList: true, subtree: true, characterData: true });
@@ -1033,19 +1184,37 @@ export class CockpitView {
         if (this.miniTimer) { clearInterval(this.miniTimer); this.miniTimer = null; }
         if (this.lyricTimer) { clearInterval(this.lyricTimer); this.lyricTimer = null; }
         if (this.staticTimer) { clearTimeout(this.staticTimer); this.staticTimer = null; }
+        if (this._qrSyncTimer) { clearTimeout(this._qrSyncTimer); this._qrSyncTimer = null; }
         if (this._gyroRaf) { cancelAnimationFrame(this._gyroRaf); this._gyroRaf = 0; }
         if (this._rulerInertiaRaf) { cancelAnimationFrame(this._rulerInertiaRaf); this._rulerInertiaRaf = 0; }
         if (this._chatObserver) { this._chatObserver.disconnect(); this._chatObserver = null; }
+        if (this._formObserver) { this._formObserver.disconnect(); this._formObserver = null; }
         this.app.audio.setRadioTimeUpdateHandler(null);
         this.qrOpen = false;
+        this._qrUserCollapsed = false;
         this.closeActionPopover();
         this.el.querySelector('#pa-qr-slot')?.classList.remove('is-open');
         this.el.querySelector('#pa-gauge-rads')?.classList.remove('is-qr-on');
         this.app.bridge.closeAllFloatingMenus();
         this.closeVats(true);
         this.closeWorldline(true);
-        document.querySelector('#send_textarea')?.classList.remove('pa-native-ta');
+        const ta = document.querySelector('#send_textarea');
+        if (ta) {
+            ta.classList.remove('pa-native-ta');
+            if (this._origPlaceholder !== null) {
+                ta.setAttribute('placeholder', this._origPlaceholder);
+                this._origPlaceholder = null;
+            }
+        }
+        for (const item of this._extraBars.splice(0)) {
+            item.el.classList.remove('pa-ext-bar');
+            if (item.placeholder.parentNode) {
+                item.placeholder.parentNode.insertBefore(item.el, item.placeholder);
+                item.placeholder.parentNode.removeChild(item.placeholder);
+            }
+        }
         this._restoreOne('#send_textarea', this.taPlaceholder, 'ta');
+        this._restoreOne('#dialogue_del_mes', this.delMesPlaceholder, 'delMes');
         this._restoreOne('#media_attachment_container', this.attachPlaceholder, 'attach');
         this._restoreOne('#qr--bar', this.qrPlaceholder, 'qr');
         this._restoreOne('#chat', this.chatPlaceholder, 'chat');

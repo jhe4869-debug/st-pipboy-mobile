@@ -469,7 +469,9 @@ export class SillyTavernBridge {
             panelEl.classList.add('openDrawer');
         }
         panelEl.classList.add('pa-mounted-native-panel');
-        panelEl.style.display = 'block';
+        if (panelEl.style.display === 'none') {
+            panelEl.style.display = '';
+        }
         this.mountedPanel = panelEl;
         this.mountedKey = key;
 
@@ -585,8 +587,9 @@ export class SillyTavernBridge {
                 const label = (el.textContent || '').replace(/\s+/g, ' ').trim();
                 if (!label || seen.has(label)) return;
                 seen.add(label);
+                const target = el.tagName === 'A' ? el : (el.querySelector('a') || el);
                 const iconEl = el.querySelector('i');
-                items.push({ label: label.slice(0, 28), iconClass: iconEl ? iconEl.className : '', el });
+                items.push({ label: label.slice(0, 28), iconClass: iconEl ? iconEl.className : '', el: target });
             });
         }
         if (!items.length) {
