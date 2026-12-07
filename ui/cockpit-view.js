@@ -286,24 +286,80 @@ export class CockpitView {
         });
     }
 
-    // ==================== 贴边「棘轮刻度滚条」：1:1 替代原生滚动条（点哪滑哪 + 拖拽跟手 + 咔嗒震动） ====================
+    // ==================== 贴边「棘轮刻度滚条」：纯 Pointer Events（修复安卓 Edge pointerdown/touchstart 互相覆盖）+ 绕过 CSS 缓存隐藏原生白滚动条 ====================
+    _injectScrollbarKillStyle() {
+        let st = document.getElementById('pa-scrollbar-kill');
+        if (!st) {
+            st = document.createElement('style');
+            st.id = 'pa-scrollbar-kill';
+            document.head.appendChild(st);
+        }
+        st.textContent = `
+            body.pa-mobile-active #pa-chat-glass,
+            body.pa-mobile-active #pa-chat-slot,
+            body.pa-mobile-active #pa-chat-slot #chat,
+            body.pa-mobile-active #chat {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            body.pa-mobile-active #pa-chat-glass::-webkit-scrollbar,
+            body.pa-mobile-active #pa-chat-slot::-webkit-scrollbar,
+            body.pa-mobile-active #pa-chat-slot #chat::-webkit-scrollbar,
+            body.pa-mobile-active #chat::-webkit-scrollbar {
+                width: 0 !important;
+                height: 0 !important;
+                display: none !important;
+                background: transparent !important;
+            }
+            body.pa-mobile-active #pa-chat-slot #chat::-webkit-scrollbar-thumb,
+            body.pa-mobile-active #pa-chat-slot #chat::-webkit-scrollbar-track,
+            body.pa-mobile-active #chat::-webkit-scrollbar-thumb,
+            body.pa-mobile-active #chat::-webkit-scrollbar-track {
+                display: none !important;
+                background: transparent !important;
+            }
+            body.pa-mobile-active .pa-scroll-ruler {
+                width: 26px !important;
+                z-index: 25 !important;
+                touch-action: none !important;
+                user-select: none !important;
+                -webkit-user-select: none !important;
+            }
+            body.pa-mobile-active .pa-scroll-ruler .pa-ruler-thumb {
+                width: 18px !important;
+                height: 10px !important;
+            }
+        `;
+    }
+
     _getChatScroller() {
-        const pool = [
+        const candidates = [
             this.el.querySelector('#pa-chat-slot #chat'),
             document.querySelector('#chat'),
             this.el.querySelector('#pa-chat-slot'),
             this.el.querySelector('#pa-chat-glass')
-        ].filter(Boolean);
-        let best = null;
-        let bestGap = 2;
-        for (const el of pool) {
-            const gap = (el.scrollHeight || 0) - (el.clientHeight || 0);
-            if (gap > bestGap) {
-                best = el;
-                bestGap = gap;
-            }
+        ];
+        for (const el of candidates) {
+            if (el && (el.scrollHeight - el.clientHeight) > 2) return el;
         }
-        return best || pool[0] || null;
+        const slot = this.el.querySelector('#pa-chat-slot');
+        if (slot) {
+            let best = null;
+            let bestGap = 2;
+            const nodes = slot.querySelectorAll('div, section, main, article');
+            for (const el of nodes) {
+                const gap = (el.scrollHeight || 0) - (el.clientHeight || 0);
+                if (gap > bestGap) {
+                    const ov = getComputedStyle(el).overflowY;
+                    if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') {
+                        best = el;
+                        bestGap = gap;
+                    }
+                }
+            }
+            if (best) return best;
+        }
+        return candidates[0] || candidates[1] || candidates[2] || null;
     }
 
     _syncRulerThumb() {
@@ -312,37 +368,40 @@ export class CockpitView {
         if (!thumb || !scroller) return;
         const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
         const ratio = Math.max(0, Math.min(1, scroller.scrollTop / maxScroll));
-        thumb.style.top = `${(6 + ratio * 88).toFixed(1)}%`;
+        thumb.style.top = `${(8 + ratio * 84).toFixed(1)}%`;
     }
 
     _bindScrollRuler() {
+        this._injectScrollbarKillStyle();
         const ruler = this.el.querySelector('#pa-scroll-ruler');
         const track = this.el.querySelector('#pa-ruler-track');
         const thumb = this.el.querySelector('#pa-scroll-ruler .pa-ruler-thumb');
         const compass = this.el.querySelector('#pa-compass-track');
         if (!ruler || !track) return;
 
-        let mouseDragging = false;
-        let touchDragging = false;
+        ruler.style.touchAction = 'none';
+
+        let activePid = null;
         let lastY = 0;
         let tickAccum = 0;
         const TICK_STEP = 12;
 
         const scrubToClientY = (clientY, isStart = false) => {
             const rect = ruler.getBoundingClientRect();
-            const pad = 8;
+            const pad = 10;
             const usable = Math.max(1, rect.height - pad * 2);
             const ratio = Math.max(0, Math.min(1, (clientY - rect.top - pad) / usable));
 
             const scroller = this._getChatScroller();
             if (scroller) {
                 const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+                const targetTop = Math.round(ratio * maxScroll);
                 if (scroller.style.scrollBehavior !== 'auto') scroller.style.scrollBehavior = 'auto';
-                scroller.scrollTop = Math.round(ratio * maxScroll);
+                scroller.scrollTop = targetTop;
             }
 
             if (thumb) {
-                thumb.style.top = `${(6 + ratio * 88).toFixed(1)}%`;
+                thumb.style.top = `${(8 + ratio * 84).toFixed(1)}%`;
             }
 
             const dy = isStart ? 0 : (clientY - lastY);
@@ -362,54 +421,39 @@ export class CockpitView {
             }
         };
 
-        // 触屏：touchstart 绑在滚轮上，touchmove/touchend 绑在 window 上，手指滑偏出细条也能全程跟手不断触
-        ruler.addEventListener('touchstart', (e) => {
-            if (!e.touches.length) return;
+        // 纯 Pointer Events（安卓 Edge / Chromium 下 pointerdown 先于 touchstart，绝不再混绑 touch 导致互相覆盖）
+        ruler.addEventListener('pointerdown', (e) => {
+            if (e.isPrimary === false) return;
             e.preventDefault();
             e.stopPropagation();
-            touchDragging = true;
+            activePid = e.pointerId;
             tickAccum = 0;
             ruler.classList.add('is-dragging');
-            this.app.audio.playDialTick(true);
-            scrubToClientY(e.touches[0].clientY, true);
-        }, { passive: false });
-
-        window.addEventListener('touchmove', (e) => {
-            if (!touchDragging || !e.touches.length) return;
-            e.preventDefault();
-            scrubToClientY(e.touches[0].clientY, false);
-        }, { passive: false });
-
-        const endTouch = () => {
-            if (!touchDragging) return;
-            touchDragging = false;
-            ruler.classList.remove('is-dragging');
-        };
-        window.addEventListener('touchend', endTouch, { passive: true });
-        window.addEventListener('touchcancel', endTouch, { passive: true });
-
-        // 桌面/鼠标兼容
-        ruler.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            mouseDragging = true;
-            tickAccum = 0;
-            ruler.classList.add('is-dragging');
+            try { ruler.setPointerCapture(e.pointerId); } catch { /* ignore */ }
             this.app.audio.playDialTick(true);
             scrubToClientY(e.clientY, true);
         });
 
-        window.addEventListener('mousemove', (e) => {
-            if (!mouseDragging) return;
+        const onPointerMove = (e) => {
+            if (activePid === null || e.pointerId !== activePid) return;
             e.preventDefault();
             scrubToClientY(e.clientY, false);
-        });
+        };
 
-        window.addEventListener('mouseup', () => {
-            if (!mouseDragging) return;
-            mouseDragging = false;
+        const endPointer = (e) => {
+            if (activePid === null || (e && e.pointerId !== undefined && e.pointerId !== activePid)) return;
+            const pid = activePid;
+            activePid = null;
             ruler.classList.remove('is-dragging');
-        });
+            try {
+                if (ruler.hasPointerCapture?.(pid)) ruler.releasePointerCapture(pid);
+            } catch { /* ignore */ }
+        };
+
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
+        window.addEventListener('pointerup', endPointer, { passive: true });
+        window.addEventListener('pointercancel', endPointer, { passive: true });
+        ruler.addEventListener('lostpointercapture', endPointer);
     }
 
     // ==================== 左右边缘向内滑动呼出副屏（避让安卓 0~20px 系统侧滑返回区） ====================

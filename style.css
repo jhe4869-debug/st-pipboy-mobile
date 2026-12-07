@@ -337,28 +337,29 @@ body.pa-use-native-bg #pa-mobile-root {
 /* 贴边棘轮刻度滚条（外扩透明触控热区，大拇指一摸就中） */
 .pa-scroll-ruler {
     position: relative;
-    width: 24px;
-    height: clamp(96px, 44vh, 176px);
-    border-radius: 12px;
-    background: rgba(5, 12, 6, 0.62);
-    border: 1px solid var(--pa-line);
+    width: 26px;
+    height: clamp(104px, 46vh, 184px);
+    border-radius: 13px;
+    background: rgba(5, 12, 6, 0.68);
+    border: 1px solid var(--pa-line-strong);
     touch-action: none;
     cursor: ns-resize;
     overflow: visible;
+    z-index: 25;
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 .pa-scroll-ruler::before {
     content: '';
     position: absolute;
-    top: -10px;
-    bottom: -10px;
-    left: -12px;
+    top: -12px;
+    bottom: -12px;
+    left: -14px;
     right: -6px;
 }
 .pa-scroll-ruler.is-dragging {
     border-color: var(--pa-color);
-    box-shadow: 0 0 14px var(--pa-glow);
-    background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.12);
+    box-shadow: 0 0 16px var(--pa-glow);
+    background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.16);
 }
 .pa-ruler-track {
     position: absolute;
@@ -391,11 +392,11 @@ body.pa-use-native-bg #pa-mobile-root {
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 14px;
-    height: 5px;
-    border-radius: 2.5px;
+    width: 18px;
+    height: 10px;
+    border-radius: 5px;
     background: var(--pa-color);
-    box-shadow: 0 0 8px var(--pa-color);
+    box-shadow: 0 0 10px var(--pa-color);
     pointer-events: none;
 }
 
@@ -807,6 +808,12 @@ body.pa-reading-glass .pa-lobby-foot {
 }
 
 /* 挂载后的酒馆原生 #chat 样式（保留所有原生功能与第三方扩展） */
+#pa-chat-slot,
+#pa-chat-slot #chat,
+body.pa-mobile-active #chat {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
 #pa-chat-slot #chat {
     flex: 1 1 auto !important;
     width: 100% !important;
@@ -816,8 +823,6 @@ body.pa-reading-glass .pa-lobby-foot {
     overflow-y: auto !important;
     overflow-x: hidden !important;
     scroll-behavior: auto !important;
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
     -webkit-overflow-scrolling: touch !important;
     background: transparent !important;
     border: none !important;
@@ -827,10 +832,18 @@ body.pa-reading-glass .pa-lobby-foot {
 #pa-chat-slot .mes:last-child {
     margin-bottom: 2px !important;
 }
-#pa-chat-slot #chat::-webkit-scrollbar {
+#pa-chat-slot::-webkit-scrollbar,
+#pa-chat-slot #chat::-webkit-scrollbar,
+body.pa-mobile-active #chat::-webkit-scrollbar {
     width: 0 !important;
     height: 0 !important;
     display: none !important;
+    background: transparent !important;
+}
+#pa-chat-slot #chat::-webkit-scrollbar-thumb,
+body.pa-mobile-active #chat::-webkit-scrollbar-thumb {
+    display: none !important;
+    background: transparent !important;
 }
 #pa-chat-slot .mes {
     max-width: 100% !important;

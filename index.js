@@ -3,7 +3,7 @@ import { AudioSynth } from './core/audio-synth.js';
 import { SillyTavernBridge } from './core/st-bridge.js';
 import { GLStage } from './render/gl-stage.js';
 import { BootOverlay } from './ui/boot-overlay.js';
-import { CockpitView } from './ui/cockpit-view.js';
+import { CockpitView } from './ui/cockpit-view.js?v=20261208r3';
 import { LeftDrawer } from './ui/left-drawer.js';
 import { RightDrawer } from './ui/right-drawer.js';
 
