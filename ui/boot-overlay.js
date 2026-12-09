@@ -116,7 +116,10 @@ export class BootOverlay {
         if (!this.isPortrait && document.body.classList.contains('pa-kb-open')) {
             return false;
         }
-        const portrait = window.innerHeight > window.innerWidth + 20;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const isLargeSquare = w >= 680 && Math.min(w, h) >= 560;
+        const portrait = h > w + 20 && !isLargeSquare;
         this.isPortrait = portrait;
         this.portraitEl.classList.toggle('pa-hidden', !portrait);
         document.body.classList.toggle('pa-is-portrait', portrait);

@@ -78,7 +78,18 @@ vec3 proceduralLobby(vec2 uv) {
 
 vec3 sampleScene(vec2 uv) {
     if (uHasBg > 0.5) {
-        return texture(uBgTex, clamp(uv, 0.002, 0.998)).rgb;
+        vec2 texSize = vec2(textureSize(uBgTex, 0));
+        float screenAspect = uResolution.x / max(uResolution.y, 1.0);
+        float texAspect = texSize.x / max(texSize.y, 1.0);
+        vec2 cuv = uv;
+        if (screenAspect > texAspect) {
+            float scale = texAspect / screenAspect;
+            cuv.y = (uv.y - 0.5) * scale + 0.5;
+        } else {
+            float scale = screenAspect / texAspect;
+            cuv.x = (uv.x - 0.5) * scale + 0.5;
+        }
+        return texture(uBgTex, clamp(cuv, 0.002, 0.998)).rgb;
     }
     return proceduralLobby(uv);
 }

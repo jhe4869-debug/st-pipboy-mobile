@@ -613,7 +613,8 @@ export class CockpitView {
     _bindVisualViewport() {
         const vv = window.visualViewport;
         this._baseLandscapeH = 0;
-        this._wasPortrait = window.innerHeight > window.innerWidth + 20;
+        const isPortraitLike = (w, h) => h > w + 20 && !(w >= 680 && Math.min(w, h) >= 560);
+        this._wasPortrait = isPortraitLike(window.innerWidth, window.innerHeight);
         const update = () => {
             if (this.app.isNativeMode) return;
             const vw = vv ? vv.width : window.innerWidth;
@@ -622,7 +623,7 @@ export class CockpitView {
             const activeEl = document.activeElement;
             const taFocused = activeEl?.id === 'send_textarea';
             const anyInputFocused = activeEl?.tagName === 'TEXTAREA' || activeEl?.tagName === 'INPUT';
-            const isLandscape = vw > h + 20;
+            const isLandscape = !isPortraitLike(vw, h);
 
             document.documentElement.style.setProperty('--pa-vh', `${Math.round(h)}px`);
             document.documentElement.style.setProperty('--pa-vtop', `${Math.round(top)}px`);

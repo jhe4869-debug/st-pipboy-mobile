@@ -635,7 +635,7 @@ body.pa-reading-glass .pa-lobby-head {
     flex: 1;
     min-height: 0;
     display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 12px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -651,7 +651,10 @@ body.pa-reading-glass .pa-lobby-head {
     border-radius: 2px;
 }
 .pa-tape-card {
-    flex: 0 0 132px;
+    flex: 0 0 clamp(132px, 16vw, 184px);
+    height: 100%;
+    max-height: 290px;
+    box-sizing: border-box;
     scroll-snap-align: start;
     display: flex;
     flex-direction: column;
@@ -817,6 +820,7 @@ body.pa-mobile-active #chat {
 #pa-chat-slot #chat {
     flex: 1 1 auto !important;
     width: 100% !important;
+    max-width: 100% !important;
     height: 100% !important;
     max-height: 100% !important;
     min-height: 0 !important;
@@ -846,9 +850,13 @@ body.pa-mobile-active #chat::-webkit-scrollbar-thumb {
     background: transparent !important;
 }
 #pa-chat-slot .mes {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     background: rgba(10, 20, 12, 0.55) !important;
     border: 1px solid rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.22) !important;
     border-radius: 8px !important;
@@ -860,7 +868,8 @@ body.pa-mobile-active #chat::-webkit-scrollbar-thumb {
 #pa-chat-slot .mes_block {
     min-width: 0 !important;
     max-width: 100% !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
 }
 #pa-chat-slot .mes[is_user="true"] {
     background: rgba(var(--pa-r), var(--pa-g), var(--pa-b), 0.10) !important;
@@ -1044,7 +1053,8 @@ body.pa-reading-glass #pa-chat-slot .mes_text details {
     display: none;
 }
 .pa-attach-slot:has(#media_attachment_container:not(:empty)),
-.pa-attach-slot:has(#dialogue_del_mes:not([style*="display: none"]):not(.displayNone):not(:empty)) {
+.pa-attach-slot:has(#dialogue_del_mes[style*="display: flex"]),
+.pa-attach-slot:has(#dialogue_del_mes[style*="display: block"]) {
     display: block;
 }
 /* 单行超薄悬浮 QR 快捷回复条：默认完全隐藏，仅点左下角按需浮出 */
@@ -1187,14 +1197,19 @@ body.pa-ta-focused .pa-ta-slot::before {
     text-shadow: 0 0 8px var(--pa-color);
 }
 .pa-attach-slot #dialogue_del_mes {
-    display: flex;
     align-items: center;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 4px 8px;
     border-radius: 8px;
     background: rgba(5, 14, 7, 0.9);
     border: 1px solid var(--pa-color);
+}
+.pa-attach-slot #dialogue_del_mes :is(button, .menu_button, .del_mes_btn) {
+    flex: none;
+    white-space: nowrap;
+    padding: 4px 12px;
 }
 .pa-mini-adj {
     padding: 2px 7px;
